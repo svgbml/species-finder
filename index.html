@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- CSP -->
+<title>Soortzoeker</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1 data-t="app"></h1>
+  <label class="file"><span data-t="choose"></span><input type="file" id="files" multiple accept=".ab1,.abi,.fasta,.fa,.fas,.seq,.txt"></label>
+  <p id="status" role="status"></p>
+  <div class="tools">
+    <label class="pick"><span data-t="theme"></span> <select id="theme"></select></label>
+    <button type="button" id="clear" data-t="clear"></button>
+    <button type="button" id="help" data-t="help"></button>
+    <button type="button" id="lang"></button>
+  </div>
+</header>
+<div id="update" role="status" hidden>
+  <p id="updateText"></p>
+  <button type="button" id="updateInstall" class="act" data-t="updateInstall"></button>
+  <button type="button" id="updateLater" data-t="updateLater"></button>
+</div>
+<main>
+  <section id="start">
+    <canvas id="hero" height="150" aria-hidden="true"></canvas>
+    <h2 data-t="startTitle"></h2>
+    <p data-t="startText"></p>
+    <button type="button" id="example" class="act" data-t="example"></button>
+    <p class="dim" data-t="privacy"></p>
+    <div class="paste">
+      <label for="pasteBox" data-t="pasteLabel"></label>
+      <textarea id="pasteBox" rows="3" spellcheck="false" autocomplete="off"></textarea>
+      <button type="button" id="pasteUse" data-t="pasteUse"></button>
+    </div>
+  </section>
+  <section id="work" hidden>
+    <div class="bar">
+      <h2 id="count"></h2>
+      <button type="button" id="allFasta" class="act"></button>
+      <button type="button" id="csv" data-t="csv"></button>
+    </div>
+    <ol id="drawer"></ol>
+  </section>
+</main>
+<div id="hint" hidden data-t="release"></div>
+<dialog id="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle" data-t="help"></h2>
+  <h3 data-t="limitsTitle"></h3><ul id="limits"></ul>
+  <h3 data-t="sourcesTitle"></h3><ul id="sources"></ul>
+  <h3 data-t="networkTitle"></h3><p id="network"></p>
+  <div id="updates">
+    <h3 data-t="updateTitle"></h3>
+    <label class="check"><input type="checkbox" id="updateAuto"><span data-t="updateAuto"></span></label>
+    <div class="row"><button type="button" id="updateCheck" data-t="updateCheck"></button><a id="updatePage" target="_blank" rel="noreferrer" data-t="updatePage"></a></div>
+    <p id="updateState" role="status"></p>
+  </div>
+  <form method="dialog"><button class="act" data-t="close"></button></form>
+</dialog>
+<script src="tool.js"></script>
+<script src="kit-text.js"></script>
+<script src="kit.js"></script>
+<script src="basecall.js"></script>
+<script src="references.js"></script>
+<script src="calc.js"></script>
+<script src="example.js"></script>
+<script src="text.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "build": "node build.js",
+  "page": "dist/Species-Finder.html",
+  "dark": true,
+  "shots": [
+    { "name": "overview", "alt": "Het verzonnen voorbeeld, met het eerste monster open", "steps": [{ "click": "#example" }, { "click": ".pull" }, { "run": "document.activeElement.blur(); window.scrollTo(0, 0)" }] }
+  ]
+}
