@@ -1,0 +1,2053 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://raw.githubusercontent.com/svgbml/species-finder/program/; form-action 'none'; base-uri 'none'">
+<title>Soortzoeker</title>
+<link rel="icon" href="data:,">
+<style>
+/* A museum drawer: every specimen is a row with a white label on which its DNA barcode is printed.
+   The four base colours are the only bright ones; plum is for what you can press. */
+:root { color-scheme:light dark;
+  --cloth:light-dark(#e6e8ef,#1a1826); --label:light-dark(#fff,#262336); --ink:light-dark(#211c33,#ebe8f4); --dim:light-dark(#5a5570,#aea8c4);
+  --edge:light-dark(#c5c6d6,#454060); --plum:light-dark(#6b2a6e,#d9a5dc); --plum-2:light-dark(#531d56,#e9c6eb); --on-plum:light-dark(#fff,#2a0f2c); --wash:light-dark(#f3e9f4,#38294a);
+  --ok:light-dark(#1c6b45,#7fd3a6); --look:light-dark(#8a4d00,#f3b75f); --stop:light-dark(#a3242b,#ff9c9c); --mark:light-dark(#ffdf9e,#6b4708);
+  --face:"Gill Sans Nova","Gill Sans",Candara,Calibri,"Trebuchet MS",sans-serif }
+:root[data-theme=light] { color-scheme:light }
+:root[data-theme=dark] { color-scheme:dark }
+* { box-sizing:border-box }
+body { margin:0; color:var(--ink); background:var(--cloth); font:17px/1.5 var(--face) }
+[hidden] { display:none !important }
+h1, h2, h3 { margin:0; font-weight:600; line-height:1.2; overflow-wrap:anywhere }
+h1 { font-size:1.35rem }
+h3 { font-size:1.05rem }
+p { margin:0; max-width:68ch }
+a { color:var(--plum) }
+button, .file, .act, select { font:inherit; min-height:44px; padding:.3rem .95rem; border:1px solid var(--edge); border-radius:22px; background:var(--label); color:var(--ink); cursor:pointer }
+select { max-width:100% }
+button:hover, .file:hover { border-color:var(--plum); background:var(--wash) }
+button:disabled { color:var(--dim); border-style:dashed; cursor:not-allowed; background:none }
+.act { background:var(--plum); border-color:var(--plum); color:var(--on-plum); font-weight:600; display:inline-flex; align-items:center; text-decoration:none }
+.act:hover { background:var(--plum-2); border-color:var(--plum-2) }
+:focus-visible, .file:focus-within { outline:3px solid var(--plum); outline-offset:2px }
+.row { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center }
+.check { display:flex; gap:.5rem; align-items:center; min-height:44px; cursor:pointer }
+.check input { width:1.2rem; height:1.2rem; accent-color:var(--plum) }
+.dim { color:var(--dim) }
+
+header { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; padding:.6rem clamp(.8rem,3vw,2rem) }
+.file { position:relative; display:inline-flex; align-items:center; border-color:var(--plum); color:var(--plum); font-weight:600 }
+.file input { position:absolute; opacity:0; width:1px; height:1px }
+#status { flex:1 1 12rem; color:var(--dim); overflow-wrap:anywhere }
+.tools { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center }
+.pick span { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+#update { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; padding:.6rem clamp(.8rem,3vw,2rem); background:var(--wash); border-block:1px solid var(--plum) }
+#update p { flex:1 1 18rem }
+
+main { padding:0 clamp(.8rem,3vw,2rem) 3rem }
+#start { display:grid; gap:1.1rem; justify-items:start; padding-top:1rem }
+#hero { width:100%; height:clamp(90px,17vw,170px); background:#fff; border-radius:3px }
+#start h2 { font-size:clamp(2rem,5vw,3.4rem); font-weight:500; letter-spacing:-.01em; margin-top:.6rem }
+#start > p:not(.dim) { font-size:1.2rem }
+.paste { display:grid; gap:.5rem; justify-items:start; width:min(100%,44rem); margin-top:1rem }
+textarea { width:100%; font:15px/1.5 ui-monospace,Consolas,monospace; padding:.7rem; border:1px solid var(--edge); border-radius:3px; background:var(--label); color:var(--ink); resize:vertical }
+
+.bar { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; padding:.5rem 0 1rem }
+.bar h2 { flex:1 1 16rem; font-size:1.5rem; font-weight:500 }
+#drawer { list-style:none; margin:0; padding:0; display:grid; gap:4px }
+#drawer > li { background:var(--label); border-radius:3px; min-width:0 }
+.pull { display:grid; grid-template-columns:minmax(10rem,17rem) minmax(0,1fr) 7.5rem; gap:.2rem 1.2rem; align-items:center; width:100%; min-height:64px; padding:.5rem 1rem; border:0; border-radius:3px; background:none; text-align:left }
+.pull b { display:block; font-weight:600; overflow-wrap:anywhere; line-height:1.25 }
+.pull small { font-size:.88rem; color:var(--dim) }
+.pull canvas { width:100%; height:38px; background:#fff }
+.mark { font-weight:600; display:flex; gap:.45rem; align-items:center }
+.mark::before, .notes li::before { content:""; flex:none; width:.75rem; height:.75rem; border-radius:50%; background:currentColor }
+.mark.look::before, .notes .look::before { border-radius:0; clip-path:polygon(50% 0,100% 100%,0 100%) }
+.mark.stop::before, .notes .stop::before { border-radius:0 }
+.ok { color:var(--ok) } .look { color:var(--look) } .stop { color:var(--stop) }
+
+.sheet { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(16rem,1fr); gap:1.5rem 2.5rem; padding:.6rem 1rem 1.6rem }
+.sheet > * { min-width:0 }
+.wide { grid-column:1/-1 }
+.sheet h2 { font-size:1.35rem }
+.sheet section { display:grid; gap:.6rem; align-content:start }
+.notes { list-style:none; margin:0; padding:0; display:grid; gap:.55rem; max-width:68ch }
+.notes li { display:flex; gap:.7rem }
+.notes li::before { margin-top:.4em }
+.notes span { color:var(--ink) }
+.notes .ok span { color:var(--dim) }
+.search { align-self:start; background:var(--wash); border-radius:3px; padding:1rem }
+.search p { font-size:.95rem }
+.sheet .quality { width:100%; height:70px; display:block }
+.seq { margin:0; font:15px/1.75 ui-monospace,Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere; max-width:80ch }
+.seq mark { background:var(--mark); color:inherit }
+.seq .low { color:var(--look) }
+
+#trees { display:grid; gap:1rem; margin-top:2.5rem; scroll-margin-top:1rem }
+#trees:empty { display:none }
+#trees h2 { font-size:1.5rem; font-weight:500 }
+.tree { display:grid; gap:.7rem; background:var(--label); border-radius:3px; padding:1rem; min-width:0 }
+.branches { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) }
+.branches svg { width:100%; display:block; overflow:visible }
+.branches ol { list-style:none; margin:0; padding:0 }
+.branches button { display:flex; gap:.6rem; align-items:center; width:100%; height:40px; min-height:0; padding:0 .7rem; border:0; border-radius:3px; background:none; text-align:left }
+.branches button:hover, .branches [aria-pressed=true] { background:var(--wash) }
+.branches [aria-pressed=true] .who { font-weight:600 }
+.who { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.far { margin-left:auto; flex:none; color:var(--dim); font-variant-numeric:tabular-nums }
+.hush { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+.line { fill:none; stroke:var(--ink); stroke-width:2; stroke-linecap:square }
+.leader { fill:none; stroke:var(--edge); stroke-width:1; stroke-dasharray:2 4 }
+.tip { fill:var(--ink) }
+.tip.on { fill:var(--plum) }
+.branches text { fill:var(--dim); font:14px var(--face) }
+
+#hint { position:fixed; inset:0; z-index:2; display:grid; place-items:center; background:color-mix(in srgb,var(--plum-2) 92%,transparent); color:var(--on-plum); font-size:2rem; pointer-events:none }
+dialog { border:0; border-radius:3px; padding:1.5rem; max-width:min(46rem,92vw); color:var(--ink); background:var(--label) }
+dialog::backdrop { background:rgba(26,20,40,.7) }
+dialog h3 { margin:1.1rem 0 .3rem }
+dialog ul { margin:0; padding-left:1.2rem }
+dialog form { margin-top:1rem }
+
+@media (max-width:760px) {
+  .pull { grid-template-columns:minmax(0,1fr) auto }
+  .pull canvas { grid-column:1/-1; grid-row:2 }
+  .sheet { grid-template-columns:minmax(0,1fr) }
+  .branches { grid-template-columns:minmax(0,2fr) minmax(0,3fr) }
+}
+@media print { header, #update, .bar button, .search { display:none !important } body { background:none } }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-t="app"></h1>
+  <label class="file"><span data-t="choose"></span><input type="file" id="files" multiple accept=".ab1,.abi,.fasta,.fa,.fas,.seq,.txt"></label>
+  <p id="status" role="status"></p>
+  <div class="tools">
+    <label class="pick"><span data-t="theme"></span> <select id="theme"></select></label>
+    <button type="button" id="clear" data-t="clear"></button>
+    <button type="button" id="help" data-t="help"></button>
+    <button type="button" id="lang"></button>
+  </div>
+</header>
+<div id="update" role="status" hidden>
+  <p id="updateText"></p>
+  <button type="button" id="updateInstall" class="act" data-t="updateInstall"></button>
+  <button type="button" id="updateLater" data-t="updateLater"></button>
+</div>
+<main>
+  <section id="start">
+    <canvas id="hero" height="150" aria-hidden="true"></canvas>
+    <h2 data-t="startTitle"></h2>
+    <p data-t="startText"></p>
+    <button type="button" id="example" class="act" data-t="example"></button>
+    <p class="dim" data-t="privacy"></p>
+    <div class="paste">
+      <label for="pasteBox" data-t="pasteLabel"></label>
+      <textarea id="pasteBox" rows="3" spellcheck="false" autocomplete="off"></textarea>
+      <button type="button" id="pasteUse" data-t="pasteUse"></button>
+    </div>
+  </section>
+  <section id="work" hidden>
+    <div class="bar">
+      <h2 id="count"></h2>
+      <button type="button" id="allFasta" class="act"></button>
+      <button type="button" id="csv" data-t="csv"></button>
+      <button type="button" id="toTree" data-t="toTree"></button>
+    </div>
+    <ol id="drawer"></ol>
+    <div id="trees"></div>
+  </section>
+</main>
+<div id="hint" hidden data-t="release"></div>
+<dialog id="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle" data-t="help"></h2>
+  <h3 data-t="limitsTitle"></h3><ul id="limits"></ul>
+  <h3 data-t="sourcesTitle"></h3><ul id="sources"></ul>
+  <h3 data-t="networkTitle"></h3><p id="network"></p>
+  <div id="updates">
+    <h3 data-t="updateTitle"></h3>
+    <label class="check"><input type="checkbox" id="updateAuto"><span data-t="updateAuto"></span></label>
+    <div class="row"><button type="button" id="updateCheck" data-t="updateCheck"></button><a id="updatePage" target="_blank" rel="noreferrer" data-t="updatePage"></a></div>
+    <p id="updateState" role="status"></p>
+  </div>
+  <form method="dialog"><button class="act" data-t="close"></button></form>
+</dialog>
+<script>
+'use strict';
+// Everything that differs per tool and is needed in more than one place.
+const TOOL = {
+  id: 'species-finder',          // name of the repository; also the prefix for everything stored in the browser
+  version: '0.3.0',      // the release gets the same number, with a v in front
+  file: 'Species-Finder.html',      // the finished program in dist/
+  connect: [],  // addresses the tool gets data from; if empty, the browser blocks all internet once a file is open
+};
+if (typeof module !== 'undefined') module.exports = TOOL;
+</script>
+<script>
+'use strict';
+// Texts of the shared parts. The texts of the tool itself are in text.js; a text there with the same name wins.
+globalThis.KIT_TEXT = {
+  nl: {
+    other: 'English', help: 'Uitleg', close: 'Sluiten', clear: 'Leegmaken', release: 'Laat los om te openen', limitsTitle: 'Waar je op moet letten',
+    theme: 'Weergave', theme_system: 'Zoals het apparaat', theme_light: 'Licht', theme_dark: 'Donker',
+    networkTitle: 'Internet', networkSealed: 'Je bestanden blijven op je eigen computer. Zodra je een bestand opent, blokkeert de browser elke verbinding, tot je op Leegmaken klikt.',
+    networkOther: 'Het programma haalt gegevens op bij: {hosts}.', networkUpdates: 'Het gedownloade programma kijkt hoogstens één keer per dag bij GitHub of er een nieuwe versie is.', versionNow: 'Dit is versie {v}.',
+    feedbackTitle: 'Feedback', feedbackOpen: 'Feedback geven op GitHub', feedbackText: 'Opent een bericht op GitHub met alleen de naam en versie van dit programma, je browser en de taal al ingevuld. Je leest het na en verstuurt het zelf. Daarvoor heb je een GitHub-account nodig, en iedereen kan het bericht lezen.',
+    feedbackWhat: '**Wat gaat er mis, of wat mis je?**', feedbackBefore: '**Wat deed je vlak daarvoor?**', feedbackPublic: '_Iedereen kan dit lezen. Zet er geen zaakgegevens, namen of eigen bestanden in._',
+    feedbackLang: 'Nederlands', feedbackFile: 'geopend als bestand', feedbackWeb: 'geopend op een website',
+    progressOpen: 'Naar mijn voortgang', progressText: 'zet deze totalen op één pagina met die van de andere oefentools. Ze blijven in je browser.',
+    updateNew: 'Versie {v} staat klaar; je gebruikt {now}. Klik op Bijwerken en kies dit programmabestand om het te vervangen.',
+    updateInstall: 'Bijwerken', updateLater: 'Later', updateTitle: 'Updates', updateCheck: 'Zoek nu', updateAuto: 'Elke dag automatisch naar updates zoeken', updatePage: 'Alle versies op GitHub',
+    updateBusy: 'Bezig met zoeken.', updateNone: 'Je hebt de nieuwste versie.', updateFail: 'Zoeken lukte niet. Controleer je internetverbinding of probeer het later opnieuw.',
+    updateSealed: 'Er is een bestand open, dus internet is geblokkeerd. Klik eerst op Leegmaken.',
+    updateSaved: 'Versie {v} staat bij je downloads. Open dat bestand; het oude kun je weggooien.', updateWriteFail: 'Vervangen lukte niet. Download versie {v} via Uitleg, Alle versies op GitHub.',
+    updateDone: 'Bijgewerkt naar versie {v}.', updateElsewhere: 'Versie {v} is opgeslagen, maar dit is nog het oude bestand. Open het nieuwe.',
+  },
+  en: {
+    other: 'Nederlands', help: 'Help', close: 'Close', clear: 'Clear', release: 'Release to open', limitsTitle: 'Keep in mind',
+    theme: 'Appearance', theme_system: 'Same as device', theme_light: 'Light', theme_dark: 'Dark',
+    networkTitle: 'Internet', networkSealed: 'Your files stay on your own computer. As soon as you open a file, the browser blocks every connection, until you click Clear.',
+    networkOther: 'The program gets data from: {hosts}.', networkUpdates: 'The downloaded program asks GitHub at most once a day whether there is a new version.', versionNow: 'This is version {v}.',
+    feedbackTitle: 'Feedback', feedbackOpen: 'Give feedback on GitHub', feedbackText: 'Opens a message on GitHub with only the name and version of this program, your browser and the language filled in. You read it and send it yourself. You need a GitHub account for that, and everyone can read the message.',
+    feedbackWhat: '**What goes wrong, or what is missing?**', feedbackBefore: '**What did you do just before that?**', feedbackPublic: '_Everyone can read this. Do not include case data, names or your own files._',
+    feedbackLang: 'English', feedbackFile: 'opened as a file', feedbackWeb: 'opened on a website',
+    progressOpen: 'To my progress', progressText: 'puts these totals on one page with those of the other practice tools. They stay in your browser.',
+    updateNew: 'Version {v} is ready; you are using {now}. Click Update and choose this program file to replace it.',
+    updateInstall: 'Update', updateLater: 'Later', updateTitle: 'Updates', updateCheck: 'Check now', updateAuto: 'Check for updates automatically every day', updatePage: 'All versions on GitHub',
+    updateBusy: 'Checking.', updateNone: 'You have the latest version.', updateFail: 'Checking failed. Check your internet connection or try again later.',
+    updateSealed: 'A file is open, so internet is blocked. Click Clear first.',
+    updateSaved: 'Version {v} is in your downloads. Open that file; you can delete the old one.', updateWriteFail: 'Replacing failed. Download version {v} through Help, All versions on GitHub.',
+    updateDone: 'Updated to version {v}.', updateElsewhere: 'Version {v} is saved, but this is still the old file. Open the new one.',
+  },
+};
+</script>
+<script>
+'use strict';
+// Shared by all tools made from the starter kit: files, tables, language, theme, storage and updates.
+// Keep changes for one tool in app.js, so that this file stays the same everywhere.
+
+// ---------- without a screen (also used by test.js) ----------
+const Kit = {
+  // Reads comma, semicolon or tab separated text, with quotes, into rows of cells.
+  parseCsv(text) {
+    text = text.replace(/^\uFEFF/, '');
+    const first = text.split(/\r?\n/, 1)[0].replace(/"[^"]*"/g, '');
+    const sep = [';', '\t', ','].map((s) => [first.split(s).length, s]).sort((a, b) => b[0] - a[0])[0][1];
+    const rows = [];
+    let row = [], cell = '', quoted = false;
+    const endRow = () => { row.push(cell); if (row.length > 1 || row[0].trim()) rows.push(row); row = []; cell = ''; };
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (quoted) {
+        if (c !== '"') cell += c;
+        else if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false;
+      } else if (c === '"' && cell === '') quoted = true;
+      else if (c === sep) { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; endRow(); }
+      else cell += c;
+    }
+    if (cell || row.length) endRow();
+    return rows;
+  },
+  // Dutch Excel expects a semicolon and a decimal comma. Text that Excel would run as a formula gets an apostrophe.
+  toCsv(rows, lang) {
+    const nl = lang === 'nl', sep = nl ? ';' : ',';
+    const cell = (v) => {
+      if (typeof v === 'number') return nl ? String(v).replace('.', ',') : String(v);
+      let s = String(v ?? '');
+      if (/^[=+\-@\t\r]/.test(s) && Kit.number(s) === null) s = `'${s}`;
+      return /[";,\t\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+    };
+    return '\uFEFF' + rows.map((r) => r.map(cell).join(sep)).join('\r\n') + '\r\n';
+  },
+  // '1.234,5', '1,234.5', '12,4' and '1e-3' become numbers; anything else becomes null.
+  // One separator is read as the decimal sign, so '1.234' is 1.234.
+  number(s) {
+    s = String(s).trim().replace(/[\s\u00a0\u202f]/g, '');
+    if (/^[+-]?\d{1,3}(\.\d{3})+,\d+$/.test(s) || /^[+-]?\d{1,3}(\.\d{3}){2,}$/.test(s)) s = s.replaceAll('.', '').replace(',', '.');
+    else if (/^[+-]?\d{1,3}(,\d{3})+\.\d+$/.test(s) || /^[+-]?\d{1,3}(,\d{3}){2,}$/.test(s)) s = s.replaceAll(',', '');
+    else s = s.replace(',', '.');
+    return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s) ? Number(s) : null;
+  },
+  isNewer(a, b) { // is version a newer than version b?
+    const [x, y] = [a, b].map((v) => v.split('.').map(Number));
+    const i = x.findIndex((n, k) => n !== y[k]);
+    return i >= 0 && x[i] > y[i];
+  },
+};
+globalThis.Kit = Kit;
+
+if (typeof document !== 'undefined') {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+  // ---------- storage ----------
+  // All tools on svgbml.github.io share one storage, so every key starts with the name of the tool.
+  const recall = (key, fallback = null) => { try { return JSON.parse(localStorage.getItem(`${TOOL.id}:${key}`)) ?? fallback; } catch { return fallback; } };
+  const remember = (key, value) => { try { localStorage.setItem(`${TOOL.id}:${key}`, JSON.stringify(value)); return true; } catch { return false; } };
+
+  // ---------- language and theme ----------
+  let lang = recall('lang') || (navigator.language.startsWith('nl') ? 'nl' : 'en');
+  const all = (key) => TEXT[lang][key] ?? KIT_TEXT[lang][key];
+  const t = (key, vars = {}) => all(key).replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+  const num = (n, digits = 2) => (n === null ? '' : n.toLocaleString(lang === 'nl' ? 'nl-NL' : 'en-GB', { maximumFractionDigits: digits }));
+  const themes = ['system', 'light', 'dark'];
+  let theme = recall('theme', 'system');
+  function setTheme() {
+    if (theme === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = theme;
+    $('theme').value = theme;
+  }
+  function renderText() {
+    document.documentElement.lang = lang;
+    document.title = t('app');
+    document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
+    $('lang').textContent = t('other');
+    $('lang').lang = lang === 'nl' ? 'en' : 'nl';
+    $('limits').replaceChildren(...all('limits').map((x) => el('li', {}, x)));
+    $('network').textContent = [TOOL.connect.length ? t('networkOther', { hosts: TOOL.connect.map((u) => new URL(u).host).join(', ') }) : t('networkSealed'), t('networkUpdates'), t('versionNow', { v: TOOL.version })].join(' ');
+    $('theme').replaceChildren(...themes.map((x) => el('option', { value: x }, t('theme_' + x))));
+    setTheme();
+    renderFeedback();
+    renderUpdate();
+    render(); // in app.js
+  }
+
+  // ---------- files ----------
+  function download(name, content, type = 'text/csv') {
+    const a = el('a', { href: URL.createObjectURL(new Blob([content], { type })), download: name });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  // UTF-8, or the older Windows encoding that Excel and many instruments still write.
+  async function readText(file) {
+    const bytes = await file.arrayBuffer();
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('windows-1252').decode(bytes); }
+  }
+  // Calls open(files) for the file button and for files dropped anywhere in the window.
+  function onFiles(open) {
+    let depth = 0;
+    const hint = (on) => { $('hint').hidden = !on; };
+    const hasFiles = (e) => e.dataTransfer?.types.includes('Files');
+    $('files').onchange = async (e) => { const list = [...e.target.files]; e.target.value = ''; if (list.length) { seal(); await open(list); } };
+    addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth++; hint(true); });
+    addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; hint(false); } });
+    addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+    addEventListener('drop', async (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; hint(false); const list = [...e.dataTransfer.files]; if (list.length) { seal(); await open(list); } });
+  }
+
+  // ---------- feedback ----------
+  // Fills in a new issue on GitHub. The person sees it there and sends it. Nothing from the person's files, answers or
+  // screen may go in here: only the name and version of the tool, the browser and the language.
+  function browserName(ua = navigator.userAgent) {
+    const [, name, v] = [['Edge', /Edg\w*\/(\d+)/], ['Opera', /OPR\/(\d+)/], ['Firefox', /(?:Firefox|FxiOS)\/(\d+)/], ['Chrome', /(?:Chrome|CriOS)\/(\d+)/], ['Safari', /Version\/(\d+).*Safari/]]
+      .map(([n, re]) => [re.test(ua), n, ua.match(re)?.[1]]).find(([ok]) => ok) ?? [];
+    const on = [['Android', /Android/], ['iPhone/iPad', /iPhone|iPad/], ['Windows', /Windows/], ['macOS', /Macintosh/], ['Linux', /Linux|CrOS/]].find(([, re]) => re.test(ua))?.[0];
+    return [name ? `${name} ${v}` : '?', on].filter(Boolean).join(', ');
+  }
+  function feedbackUrl() {
+    const facts = [`${TOOL.id} ${TOOL.version}`, browserName(), t('feedbackLang'), t(location.protocol === 'file:' ? 'feedbackFile' : 'feedbackWeb')];
+    const body = `${t('feedbackWhat')}\n\n\n\n${t('feedbackBefore')}\n\n\n\n${t('feedbackPublic')}\n\n---\n${facts.join('\n')}\n`;
+    return `https://github.com/svgbml/${TOOL.id}/issues/new?body=${encodeURIComponent(body)}`;
+  }
+  const feedbackBox = el('div', { id: 'feedback' }); // the kit makes this itself, so index.html needs nothing for it
+  function renderFeedback() {
+    feedbackBox.replaceChildren(el('h3', {}, t('feedbackTitle')), el('p', {}, t('feedbackText')),
+      el('p', {}, el('a', { href: feedbackUrl(), target: '_blank', rel: 'noreferrer' }, t('feedbackOpen'))));
+    if (!feedbackBox.isConnected) $('updates').before(feedbackBox);
+  }
+
+  // ---------- progress of practice tools ----------
+  // Puts a link after an element that opens the page with the results of all practice tools.
+  // parts: [[name nl, name en, right, total], ...] in whole numbers, counted since the results were last cleared.
+  // points: the numbers are points instead of questions. Call it each time the results are drawn; without results it hides.
+  // Leave out a total whose parts are in the list too, or answers count twice. The part after # is not sent to a server.
+  const bothNames = (key) => [TEXT.nl[key], TEXT.en[key]];
+  const progressBox = el('p', { id: 'progressLink' });
+  function showProgress(after, parts, points = false) {
+    const p = parts.filter((x) => x[3] > 0);
+    const code = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ v: 1, t: TOOL.id, k: points ? 'p' : 'n', p }))));
+    const href = `https://svgbml.github.io/#voortgang=${code.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+    progressBox.replaceChildren(el('a', { href, target: '_blank', rel: 'noreferrer' }, t('progressOpen')), ` ${t('progressText')}`);
+    progressBox.hidden = !p.length;
+    if (!progressBox.isConnected) after.after(progressBox);
+  }
+
+  // ---------- updates ----------
+  // The release workflow puts the newest program and latest.json on the branch "program".
+  // Only for the downloaded file: a page on the web is always the newest version.
+  const canUpdate = location.protocol === 'file:';
+  const source = `https://raw.githubusercontent.com/svgbml/${TOOL.id}/program/`;
+  const releases = `https://github.com/svgbml/${TOOL.id}/releases/latest`;
+  let updateState = null, newest = null, later = false, sealed = false; // newest: { version, bytes }, downloaded and checked
+  const get = async (name) => {
+    const r = await fetch(source + name, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw new Error(r.status);
+    return r;
+  };
+  function renderUpdate() {
+    const vars = { v: newest?.version, now: TOOL.version };
+    $('update').hidden = !newest || later;
+    $('updateText').textContent = newest ? t(updateState === 'updateSaved' || updateState === 'updateWriteFail' ? updateState : 'updateNew', vars) : '';
+    $('updates').hidden = !canUpdate;
+    $('updateAuto').checked = recall('auto', true);
+    $('updateCheck').disabled = sealed || updateState === 'updateBusy';
+    $('updatePage').href = releases;
+    $('updateState').textContent = sealed && !newest ? t('updateSealed') : updateState ? t(updateState, vars) : '';
+  }
+  async function checkUpdate() {
+    updateState = 'updateBusy';
+    renderUpdate();
+    try {
+      const { version, sha256 } = await (await get('latest.json')).json();
+      if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('version');
+      remember('newest', version);
+      if (Kit.isNewer(version, TOOL.version)) {
+        const bytes = await (await get(`v${version}.html`)).arrayBuffer();
+        const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        if (hash !== sha256) throw new Error('incomplete download');
+        newest = { version, bytes };
+        later = false;
+        updateState = 'updateNew';
+      } else updateState = 'updateNone';
+    } catch { updateState = 'updateFail'; } // offline, no release yet, or an incomplete download
+    remember('checked', Date.now());
+    renderUpdate();
+  }
+  // Chrome and Edge can replace the program itself; other browsers save the new file as a download.
+  async function installUpdate() {
+    const { version, bytes } = newest;
+    if (!globalThis.showSaveFilePicker) {
+      download(TOOL.file, bytes, 'text/html');
+      updateState = 'updateSaved';
+      return renderUpdate();
+    }
+    try {
+      const own = decodeURIComponent(location.pathname.split('/').pop()) || TOOL.file;
+      const handle = await showSaveFilePicker({ id: 'program', startIn: 'downloads', suggestedName: own, types: [{ accept: { 'text/html': ['.html'] } }] });
+      const out = await handle.createWritable();
+      await out.write(bytes);
+      await out.close();
+      remember('installed', version);
+      location.reload(); // the same file, now with the new version in it
+    } catch (e) {
+      if (e.name === 'AbortError') return; // the person closed the window
+      updateState = 'updateWriteFail';
+      renderUpdate();
+    }
+  }
+  // After this the browser refuses every connection until the page is loaded again.
+  // onFiles calls it; call it yourself when private data comes in another way, such as typing or pasting.
+  function seal() {
+    if (sealed || TOOL.connect.length) return;
+    sealed = true;
+    document.head.append(el('meta', { httpEquiv: 'Content-Security-Policy', content: "connect-src 'none'" }));
+    renderUpdate();
+  }
+
+  // ---------- start ----------
+  // app.js calls this once, after it has defined render().
+  function start() {
+    $('lang').onclick = () => { lang = lang === 'nl' ? 'en' : 'nl'; remember('lang', lang); renderText(); };
+    $('theme').onchange = () => { theme = $('theme').value; remember('theme', theme); setTheme(); };
+    $('help').onclick = () => $('about').showModal();
+    $('clear').onclick = () => location.reload(); // empties everything and allows the update check again
+    $('updateCheck').onclick = checkUpdate;
+    $('updateInstall').onclick = installUpdate;
+    $('updateLater').onclick = () => { later = true; renderUpdate(); };
+    $('updateAuto').onchange = () => remember('auto', $('updateAuto').checked);
+    renderText();
+    const installed = recall('installed'); // set just before the restart after an update
+    if (installed) {
+      remember('installed', null);
+      $('status').textContent = installed === TOOL.version ? t('updateDone', { v: installed }) : t('updateElsewhere', { v: installed });
+      if (installed !== TOOL.version) return;
+    }
+    const known = recall('newest') || TOOL.version;
+    if (canUpdate && recall('auto', true) && (Date.now() - recall('checked', 0) > 864e5 || Kit.isNewer(known, TOOL.version))) checkUpdate();
+  }
+  Object.assign(globalThis, { $, el, recall, remember, t, num, download, readText, onFiles, seal, start, showProgress, bothNames });
+  Object.defineProperty(globalThis, 'lang', { get: () => lang });
+}
+</script>
+<script>
+/* Sanger re-basecalling from the processed traces in an .ab1 file. No dependencies, no network.
+   Loaded as a classic script so index.html also works when opened from disk (file://).
+
+   Method: a curvature filter keeps narrow peaks and suppresses broad dye blobs, dynamic programming
+   picks the best chain of evenly spaced peaks, and unreliable ends are trimmed.
+   Quality values are estimates, not calibrated Phred scores. */
+globalThis.Sanger = (() => {
+  'use strict';
+  const COMMENT = 'Basecalls redone outside KB by Sanger Rebasecaller. QV is an estimate, not Phred.';
+  const MIXED = 0.4; // second peak this large, relative to the first, counts as mixed; clean reads have noise up to about 0.35
+  const STALE = new Set(['P1AM', 'P1RL', 'P1WD', 'P2AM', 'P2BA', 'P2RL']); // per-peak tables of the old calls
+  const latin1 = (u8) => Array.from(u8, (c) => String.fromCharCode(c)).join('');
+  const ascii = (s) => Uint8Array.from(s, (c) => c.charCodeAt(0));
+  // The code is what the interface translates; the message is for developers.
+  const fail = (code, message) => Object.assign(new Error(message), { code });
+
+  // ---------- ABIF file format (big-endian, 28-byte directory entries) ----------
+
+  function readAbif(u8) {
+    if (u8.length < 128 || latin1(u8.subarray(0, 4)) !== 'ABIF') throw fail('notabif', 'not an ABIF (.ab1) file');
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    const count = dv.getInt32(18), dir = dv.getInt32(26);
+    if (count < 0 || dir < 0 || dir + 28 * count > u8.length) throw fail('truncated', 'file is truncated');
+    const tags = new Map();
+    for (let i = 0; i < count; i++) {
+      const at = dir + 28 * i, size = dv.getInt32(at + 16), where = size <= 4 ? at + 20 : dv.getInt32(at + 20);
+      if (size < 0 || where < 0 || where + size > u8.length) throw fail('truncated', 'file is truncated');
+      const name = latin1(u8.subarray(at, at + 4)), num = dv.getInt32(at + 4);
+      tags.set(name + num, { name, num, type: dv.getInt16(at + 8), esize: dv.getInt16(at + 10),
+        n: dv.getInt32(at + 12), data: u8.subarray(where, where + size) });
+    }
+    return tags;
+  }
+
+  function writeAbif(u8, tags) {
+    const list = [...tags.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.num - b.num));
+    const body = list.reduce((s, t) => s + (t.data.length > 4 ? t.data.length : 0), 128);
+    const out = new Uint8Array(body + 28 * list.length), dv = new DataView(out.buffer);
+    out.set(u8.subarray(0, 128));
+    let end = 128;
+    list.forEach((t, i) => {
+      const at = body + 28 * i;
+      out.set(ascii(t.name), at);
+      dv.setInt32(at + 4, t.num); dv.setInt16(at + 8, t.type); dv.setInt16(at + 10, t.esize);
+      dv.setInt32(at + 12, t.n); dv.setInt32(at + 16, t.data.length);
+      if (t.data.length <= 4) out.set(t.data, at + 20);
+      else { dv.setInt32(at + 20, end); out.set(t.data, end); end += t.data.length; }
+    });
+    dv.setInt32(18, list.length); dv.setInt32(22, 28 * list.length); dv.setInt32(26, body);
+    return out;
+  }
+
+  const int16s = (data) => {
+    const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    return Array.from({ length: data.length >> 1 }, (_, i) => dv.getInt16(2 * i));
+  };
+
+  // ---------- signal helpers ----------
+
+  const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+  const mirror = (i, n) => { while (i < 0 || i >= n) i = i < 0 ? -1 - i : 2 * n - 1 - i; return i; };
+  const roundEven = (x) => { const r = Math.round(x); return Math.abs(x % 1) === 0.5 && r % 2 ? r - 1 : r; };
+  function median(a) {
+    const s = Float64Array.from(a).sort(), m = s.length >> 1;
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+
+  function gauss(x, sigma, order = 0, edge = mirror) {
+    const r = Math.floor(4 * sigma + 0.5), n = x.length, out = new Float64Array(n);
+    let k = Array.from({ length: 2 * r + 1 }, (_, i) => Math.exp(-0.5 * ((i - r) / sigma) ** 2));
+    const sum = k.reduce((a, b) => a + b);
+    k = k.map((v, i) => (v / sum) * (order === 2 ? (i - r) ** 2 / sigma ** 4 - 1 / sigma ** 2 : 1));
+    for (let i = 0; i < n; i++) {
+      let s = 0;
+      for (let j = -r; j <= r; j++) s += k[j + r] * x[i + j >= 0 && i + j < n ? i + j : edge(i + j, n)];
+      out[i] = s;
+    }
+    return out;
+  }
+  const nearest = (i, n) => clamp(i, 0, n - 1);
+
+  /** Value of the given rank in a sliding window, kept sorted while it moves. */
+  function rankFilter(x, size, rank, edge) {
+    const n = x.length, h = size >> 1, at = (i) => x[i >= 0 && i < n ? i : edge(i, n)];
+    const win = Float64Array.from({ length: size }, (_, i) => at(i - h)).sort(), out = new Float64Array(n);
+    const find = (v) => { let lo = 0, hi = size; while (lo < hi) { const m = (lo + hi) >> 1; if (win[m] < v) lo = m + 1; else hi = m; } return lo; };
+    for (let i = 0; i < n; i++) {
+      out[i] = win[rank];
+      const gone = find(at(i - h)), v = at(i + h + 1);
+      win.copyWithin(gone, gone + 1);
+      win[size - 1] = Infinity;
+      const p = find(v);
+      win.copyWithin(p + 1, p, size - 1);
+      win[p] = v;
+    }
+    return out;
+  }
+  const medianFilter = (x, size) => rankFilter(x, size, size >> 1, nearest);
+
+  // ---------- basecalling ----------
+
+  /** Chain of peaks with the highest total score, given the expected spacing. */
+  function bestChain(pos, node, spacing) {
+    const n = pos.length, total = Float64Array.from(node), prev = new Int32Array(n).fill(-1);
+    let lo = 0, end = 0;
+    for (let j = 0; j < n; j++) {
+      while (pos[j] - pos[lo] > 3.4 * spacing[j]) lo++;
+      let best = -Infinity, from = -1;
+      for (let i = lo; i < j; i++) {
+        const gap = (pos[j] - pos[i]) / spacing[j];
+        if (gap < 0.45) continue;
+        const steps = Math.max(1, roundEven(gap));
+        const score = total[i] - 3 * (gap - steps) ** 2 - 0.5 * (steps - 1);
+        if (score > best) { best = score; from = i; }
+      }
+      if (best > 0) { total[j] += best; prev[j] = from; }
+      if (total[j] > total[end]) end = j;
+    }
+    const chain = [];
+    for (let j = end; j >= 0; j = prev[j]) chain.push(j);
+    return chain.reverse();
+  }
+
+  /** Best-scoring stretch (Mott trimming, as in phred). */
+  function trim(qual, limit = 0.05) {
+    let best = 0, start = 0, run = 0, span = [0, 0];
+    qual.forEach((q, i) => {
+      run += limit - 10 ** (-q / 10);
+      if (run <= 0) { run = 0; start = i + 1; } else if (run > best) { best = run; span = [start, i + 1]; }
+    });
+    return span;
+  }
+
+  /** traces: four arrays, order: the base of each. */
+  function basecall(traces, order) {
+    traces = traces.map((t) => Float64Array.from(t, (v) => Math.max(v, 0)));
+    const smooth = traces.map((t) => gauss(t, 2.5));
+    // Narrow peaks have strong curvature, dye blobs do not.
+    const sharp = traces.map((t) => gauss(t, 2.5, 2).map((v) => Math.max(-v, 0)));
+    const n = sharp[0].length;
+
+    // Height relative to the typical nearby peak.
+    const top = Float64Array.from({ length: n }, (_, i) => Math.max(sharp[0][i], sharp[1][i], sharp[2][i], sharp[3][i]));
+    const size = 401, typical = rankFilter(top, size, Math.floor(size * 0.8), mirror);
+    const floor = 0.05 * median(typical) + 1e-9, level = typical.map((v) => Math.max(v, floor));
+    const peaks = [];
+    for (let i = 1; i < n - 1; i++) {
+      for (let c = 0; c < 4; c++) {
+        const s = sharp[c], height = s[i] / level[i];
+        if (!(s[i] > s[i - 1] && s[i] > s[i + 1] && height > 0.08)) continue;
+        const near = sharp.map((x) => (x[i - 1] + x[i] + x[i + 1]) / 3);
+        peaks.push({ pos: i, c, height, purity: near[c] / (near[0] + near[1] + near[2] + near[3] + 1e-9) });
+      }
+    }
+    if (peaks.length < 20) throw fail('nopeaks', 'no usable peaks in the trace');
+
+    const strong = peaks.filter((p) => p.height > 0.5 && p.purity > 0.7).map((p) => p.pos);
+    const gaps = strong.slice(1).map((p, i) => p - strong[i]).filter((g) => g > 5 && g < 25);
+    if (gaps.length < 20) throw fail('nopattern', 'no regular peak pattern in the trace');
+    const pos = peaks.map((p) => p.pos);
+    const node = peaks.map((p) => p.purity * Math.min(1, p.height / 0.4) - 0.25);
+    let spacing = new Float64Array(pos.length).fill(median(gaps)), chain;
+    for (let round = 0; round < 3; round++) { // peak spacing drifts along the run, so refine it
+      chain = bestChain(pos, node, spacing);
+      if (chain.length < 20) throw fail('nopattern', 'no regular peak pattern in the trace');
+      const xs = chain.slice(1).map((j) => pos[j]);
+      const d = gauss(medianFilter(xs.map((x, i) => x - pos[chain[i]]), 41), 10, 0, nearest);
+      let k = 0;
+      spacing = Float64Array.from(pos, (x) => {
+        if (x <= xs[0]) return d[0];
+        if (x >= xs[xs.length - 1]) return d[d.length - 1];
+        while (xs[k + 1] <= x) k++;
+        return d[k] + ((d[k + 1] - d[k]) * (x - xs[k])) / (xs[k + 1] - xs[k]);
+      });
+    }
+
+    // Two signs of unreliable sequence: peaks wide relative to their spacing (about 0.27 when well
+    // resolved; extra or missing bases appear above 0.4), and signal from other dyes under the peak.
+    const called = chain.map((j) => peaks[j]);
+    const width = medianFilter(called.map((p, a) => Math.sqrt(smooth[p.c][p.pos] / (sharp[p.c][p.pos] + 1e-9)) / spacing[chain[a]]), 15);
+    const raw = called.map((p) => smooth[p.c][p.pos] / (smooth[0][p.pos] + smooth[1][p.pos] + smooth[2][p.pos] + smooth[3][p.pos] + 1e-9));
+    const rawLocal = medianFilter(raw, 15);
+
+    let bases = [], qual = [], where = [];
+    called.forEach((p, a) => {
+      let gap = 1;
+      if (a) {
+        const from = called[a - 1].pos;
+        gap = (p.pos - from) / spacing[chain[a]];
+        const missing = Math.max(1, roundEven(gap)) - 1;
+        for (let m = 1; m <= missing; m++) {
+          bases.push('N'); qual.push(2);
+          where.push(Math.floor(from + ((p.pos - from) * m) / (missing + 1)));
+        }
+        gap /= missing + 1;
+      }
+      let q = ((45 * (p.purity - 0.3)) / 0.7) * Math.min(1, p.height / 0.3) - 40 * Math.max(0, Math.abs(gap - 1) - 0.2)
+        - (120 * Math.max(0, width[a] - 0.35) + 40 * Math.max(0, 0.8 - rawLocal[a]));
+      if (raw[a] < 0.5) q = Math.min(q, 15); // this base is not even the main signal here
+      bases.push(order[p.c]); qual.push(clamp(roundEven(q), 3, 40)); where.push(p.pos);
+    });
+    // A good-looking peak in a bad neighbourhood is less certain.
+    qual = qual.map((q, i) => {
+      const w = qual.slice(Math.max(0, i - 3), i + 4);
+      return Math.min(q, roundEven(w.reduce((s, v) => s + v, 0) / w.length + 8));
+    });
+    const [a, b] = trim(qual);
+    if (b - a < 30) throw fail('short', 'no reliable stretch of at least 30 bases');
+    const gap = median(spacing), kept = where.slice(a, b), seq = bases.slice(a, b).join('');
+    const second = kept.map((p, i) => (seq[i] === 'N' ? null : secondPeak(sharp, traces, order, p, order.indexOf(seq[i]), Math.round(gap * 0.25))));
+    // Two bases at one position are never a confident call, however clean the peaks look.
+    return { seq, qual: qual.slice(a, b).map((q, i) => (second[i] ? Math.min(q, 15) : q)), pos: kept, spacing: gap, second, checked: Array(b - a).fill(false) };
+  }
+
+  /** The highest peak of another dye under a called peak, when it is large enough to matter. */
+  function secondPeak(sharp, traces, order, p, c, reach) {
+    let best = null;
+    for (let d = 0; d < 4; d++) {
+      if (d === c) continue;
+      for (let x = Math.max(1, p - reach); x <= Math.min(sharp[d].length - 2, p + reach); x++) {
+        const v = sharp[d][x], ratio = Math.min(v / (sharp[c][p] + 1e-9), traces[d][x] / (traces[c][p] + 1e-9)); // filtered and raw signal must agree
+        if (v > sharp[d][x - 1] && v >= sharp[d][x + 1] && ratio >= MIXED && ratio > (best?.ratio || 0)) best = { base: order[d], ratio };
+      }
+    }
+    return best;
+  }
+
+  // ---------- whole file ----------
+
+  /** Bytes of an .ab1 file in; traces and the sequencer's own calls out. */
+  function open(u8) {
+    const tags = readAbif(u8);
+    const need = ['DATA9', 'DATA10', 'DATA11', 'DATA12', 'FWO_1'].map((k) => tags.get(k));
+    const order = need[4] ? latin1(need[4].data) : '';
+    if (need.includes(undefined) || !/^(?=.*A)(?=.*C)(?=.*G)(?=.*T)[ACGT]{4}$/.test(order)) throw fail('notrace', 'no processed trace in the file');
+    const traces = need.slice(0, 4).map((t) => int16s(t.data));
+    if (new Set(traces.map((t) => t.length)).size > 1 || traces[0].length < 100) throw fail('notrace', 'no processed trace in the file');
+    const either = (k) => (tags.get(k + 2) || tags.get(k + 1) || { data: new Uint8Array() }).data;
+    const pos = int16s(either('PLOC')), seq = latin1(either('PBAS')).slice(0, pos.length).toUpperCase();
+    const tube = tags.get('TUBE1'), well = tube ? latin1(tube.data.subarray(1)).trim() : '';
+    return { u8, tags, order, traces, well, old: { seq, qual: [...either('PCON')].slice(0, seq.length), pos: pos.slice(0, seq.length) } };
+  }
+
+  /** The input file with the new calls in place of the old ones. */
+  function save(file, call) {
+    const tags = new Map([...file.tags].filter(([, t]) => !STALE.has(t.name)));
+    const set = (name, num, type, esize, n, data) => tags.set(name + num, { name, num, type, esize, n, data });
+    const n = call.seq.length, ploc = new Uint8Array(2 * n), spac = new Uint8Array(4);
+    call.pos.forEach((p, i) => new DataView(ploc.buffer).setInt16(2 * i, p));
+    new DataView(spac.buffer).setFloat32(0, call.spacing);
+    for (const v of [1, 2]) {
+      set('PBAS', v, 2, 1, n, ascii(call.seq));
+      set('PCON', v, 2, 1, n, Uint8Array.from(call.qual));
+      set('PLOC', v, 4, 2, n, ploc);
+    }
+    set('SPAC', 1, 7, 4, 1, spac);
+    set('SPAC', 3, 7, 4, 1, spac);
+    set('CMNT', 1, 18, 1, COMMENT.length + 1, Uint8Array.from([COMMENT.length, ...ascii(COMMENT)]));
+    return writeAbif(file.u8, tags);
+  }
+
+  /** Uncertain until somebody has looked at it. */
+  const unsure = (call, i) => call.qual[i] < 20 && !call.checked?.[i];
+  /** Sequence with uncertain bases in lowercase. */
+  const shown = (call) => [...call.seq].map((b, i) => (unsure(call, i) ? b.toLowerCase() : b)).join('');
+  const wrap = (s) => s.replace(/.{60}(?=.)/g, '$&\n');
+  const fasta = (name, call) => `>${name.trim().replace(/\s+/g, '_')} scans ${call.pos[0]}-${call.pos.at(-1)}; lowercase = uncertain\n${wrap(shown(call))}\n`;
+
+  // ---------- comparisons ----------
+
+  /** Old and new calls share the scan axis, so they are paired by position. */
+  function compareOld(old, call) {
+    const from = call.pos[0] - call.spacing / 2, to = call.pos.at(-1) + call.spacing / 2;
+    const rows = [], used = new Set();
+    let same = 0, k = 0;
+    call.pos.forEach((p, i) => {
+      while (k + 1 < old.pos.length && Math.abs(old.pos[k + 1] - p) <= Math.abs(old.pos[k] - p)) k++;
+      const hit = old.pos.length && Math.abs(old.pos[k] - p) <= call.spacing / 2 && !used.has(k);
+      if (hit) used.add(k);
+      if (hit && old.seq[k] === call.seq[i]) same++;
+      else rows.push({ pos: p, i, now: call.seq[i], nowQ: call.qual[i], was: hit ? old.seq[k] : '-', wasQ: hit ? old.qual[k] : null });
+    });
+    old.pos.forEach((p, j) => {
+      if (p >= from && p <= to && !used.has(j)) rows.push({ pos: p, i: null, now: '-', nowQ: null, was: old.seq[j], wasQ: old.qual[j] });
+    });
+    return { same, rows: rows.sort((a, b) => a.pos - b.pos) };
+  }
+
+  const PAIR = { A: 'T', C: 'G', G: 'C', T: 'A', R: 'Y', Y: 'R', K: 'M', M: 'K', S: 'S', W: 'W', B: 'V', V: 'B', D: 'H', H: 'D' };
+  const IUPAC = { A: 'A', C: 'C', G: 'G', T: 'T', R: 'AG', Y: 'CT', S: 'CG', W: 'AT', K: 'GT', M: 'AC', B: 'CGT', D: 'AGT', H: 'ACT', V: 'ACG', N: 'ACGT' };
+  const codeFor = (a, b) => Object.keys(IUPAC).find((k) => IUPAC[k] === [a, b].sort().join('')) || a;
+  /** The call with mixed positions written as one letter for both bases, such as R for A and G. */
+  const withCodes = (call) => ({ ...call, seq: [...call.seq].map((b, i) => (call.second[i] ? codeFor(b, call.second[i].base) : b)).join('') });
+  const revcomp = (s) => [...s].reverse().map((b) => PAIR[b] || 'N').join('');
+
+  /** Smith-Waterman; pairs hold indexes into a and b, or null at a gap. */
+  function local(a, b) {
+    const w = b.length + 1, back = new Uint8Array((a.length + 1) * w);
+    let prev = new Int32Array(w), best = 0, bi = 0, bj = 0;
+    for (let i = 1; i <= a.length; i++) {
+      const row = new Int32Array(w);
+      for (let j = 1; j < w; j++) {
+        const d = prev[j - 1] + (a[i - 1] === b[j - 1] ? 1 : -2), u = prev[j] - 3, l = row[j - 1] - 3;
+        const s = Math.max(0, d, u, l);
+        row[j] = s;
+        back[i * w + j] = s === 0 ? 0 : s === d ? 1 : s === u ? 2 : 3;
+        if (s > best) { best = s; bi = i; bj = j; }
+      }
+      prev = row;
+    }
+    const pairs = [];
+    while (back[bi * w + bj]) {
+      const m = back[bi * w + bj];
+      pairs.push([m === 3 ? null : --bi, m === 2 ? null : --bj]);
+    }
+    return { score: best, pairs: pairs.reverse() };
+  }
+
+  /** Overlap of two reads, trying both orientations of the second. null when they do not overlap. */
+  function overlap(a, b) {
+    const n = b.seq.length, flipped = revcomp(b.seq);
+    const rc = local(a.seq, flipped), fw = local(a.seq, b.seq), reverse = rc.score >= fw.score;
+    const hit = reverse ? rc : fw, seqB = reverse ? flipped : b.seq;
+    if (hit.score < 30) return null; // unrelated reads of this length stay well below 30
+    const rows = hit.pairs.map(([i, j]) => {
+      const jb = j === null ? null : reverse ? n - 1 - j : j; // index in the read as it was sequenced
+      return { i, j: jb, a: i === null ? '-' : a.seq[i], b: j === null ? '-' : seqB[j],
+        qa: i === null ? null : a.qual[i], qb: jb === null ? null : b.qual[jb] };
+    });
+    return { reverse, rows, same: rows.filter((r) => r.a === r.b).length };
+  }
+
+  /** One sequence from two overlapping reads, in the direction of a. Where they disagree the better call wins. */
+  function consensus(a, b, o) {
+    const n = b.seq.length, turn = (j) => (o.reverse ? n - 1 - j : j), other = (c) => (o.reverse ? PAIR[c] || 'N' : c);
+    const trust = (r, k) => (r.checked?.[k] ? 60 : r.qual[k]); // a base somebody checked beats an unchecked one
+    const fromA = (i) => ({ b: a.seq[i], q: trust(a, i), i, j: null, conflict: false });
+    const fromB = (x) => ({ b: other(b.seq[turn(x)]), q: trust(b, turn(x)), i: null, j: turn(x), conflict: false });
+    const range = (from, to, f) => Array.from({ length: Math.max(0, to - from) }, (_, k) => f(from + k));
+    const first = o.rows[0], last = o.rows.at(-1); // a local alignment starts and ends with a match
+    const leadA = first.i, leadB = turn(first.j), tailA = a.seq.length - 1 - last.i, tailB = n - 1 - turn(last.j);
+    const middle = o.rows.map((r, k) => {
+      const q = (read, key) => { // a missing base is as certain as its least certain neighbour
+        if (r[key] !== null) return trust(read, r[key]);
+        let l = k, h = k;
+        while (o.rows[l][key] === null) l--;
+        while (o.rows[h][key] === null) h++;
+        return Math.min(trust(read, o.rows[l][key]), trust(read, o.rows[h][key]));
+      };
+      const qa = q(a, 'i'), qb = q(b, 'j');
+      const ma = r.i !== null && a.second[r.i] && codeFor(r.a, a.second[r.i].base), mb = r.j !== null && b.second[r.j] && codeFor(r.b, other(b.second[r.j].base));
+      if (ma && ma === mb) return { b: ma, q: Math.max(qa, qb), i: r.i, j: r.j, conflict: false }; // both reads show the same two bases
+      const same = r.a === r.b;
+      const base = same || qa > qb ? r.a : qb > qa ? r.b : r.a === '-' ? r.b : r.b === '-' ? r.a : 'N';
+      return { b: base, q: Math.max(qa, qb), i: r.i, j: r.j, conflict: !same };
+    });
+    const cols = [...(leadA >= leadB ? range(0, leadA, fromA) : range(0, leadB, fromB)), ...middle,
+      ...(tailA >= tailB ? range(last.i + 1, a.seq.length, fromA) : range(turn(last.j) + 1, n, fromB))];
+    const kept = cols.filter((c) => c.b !== '-');
+    return { cols, middle, seq: kept.map((c) => (c.conflict || c.q < 20 ? c.b.toLowerCase() : c.b)).join(''), conflicts: cols.filter((c) => c.conflict).length };
+  }
+
+  // ---------- editing: every change gives a new call, so undo is keeping the old one ----------
+
+  function edit(call, i, action, base) {
+    const next = { ...call, qual: [...call.qual], pos: [...call.pos], second: [...call.second], checked: [...call.checked] }, seq = [...call.seq];
+    const all = [seq, next.qual, next.pos, next.second, next.checked];
+    if (action === 'check') next.checked[i] = !next.checked[i];
+    else if (action === 'delete') all.forEach((x) => x.splice(i, 1));
+    else if (action === 'insert') { // after i, halfway to the next base
+      const at = Math.round((call.pos[i] + (call.pos[i + 1] ?? call.pos[i] + call.spacing)) / 2);
+      [base, 3, at, null, base !== 'N'].forEach((v, k) => all[k].splice(i + 1, 0, v));
+    } else { seq[i] = base; next.second[i] = null; next.checked[i] = true; }
+    next.seq = seq.join('');
+    return next;
+  }
+
+  // ---------- reference and search ----------
+
+  /** First sequence in FASTA or plain text. */
+  function readReference(text) {
+    const lines = text.trim().split(/\r?\n/), name = lines[0]?.startsWith('>') ? lines.shift().slice(1).trim() : '';
+    const stop = lines.findIndex((l) => l.startsWith('>'));
+    const seq = (stop < 0 ? lines : lines.slice(0, stop)).join('').replace(/[\s\d]/g, '').toUpperCase().replace(/U/g, 'T');
+    if (/[^ACGTRYSWKMBDHVN]/.test(seq)) throw fail('badref', 'the reference holds characters that are not bases');
+    if (seq.length < 30) throw fail('shortref', 'the reference is shorter than 30 bases');
+    if (seq.length > 50000) throw fail('longref', 'the reference is longer than 50000 bases');
+    return { name, seq };
+  }
+
+  /** Differences from the reference, on the strand of the reference and counted from its first base. */
+  function variants(ref, call) {
+    const o = overlap({ seq: ref, qual: [] }, call);
+    if (!o) return null;
+    const list = [], { rows } = o, spot = (k) => { while (rows[k].j === null) k--; return rows[k].j; };
+    for (let k = 0; k < rows.length; k++) {
+      const r = rows[k], j = spot(k), add = (text) => list.push({ text, j, q: Math.min(...rows.slice(k0, k + 1).map((x) => x.qb ?? call.qual[j])) });
+      const k0 = k, run = (key) => { while (rows[k + 1]?.[key] === '-') k++; return k - k0 + 1; };
+      if (r.a === '-') { // written as far right as possible, as in HGVS
+        const len = run('a');
+        let t = rows.slice(k0, k + 1).map((x) => x.b).join(''), n = rows[k0 - 1].i + 1;
+        while (t[0] === ref[n]) { t = t.slice(1) + t[0]; n++; }
+        if (ref.slice(n - len, n) === t) add(len === 1 ? `${n}dup${t}` : `${n - len + 1}_${n}dup`);
+        else add(`${n}_${n + 1}ins${t}`);
+      } else if (r.b === '-') {
+        const len = run('b');
+        let s = r.i;
+        while (s + len < ref.length && ref[s] === ref[s + len]) s++;
+        add(len === 1 ? `${s + 1}del${ref[s]}` : `${s + 1}_${s + len}del`);
+      } else {
+        const second = call.second[r.j]?.base, two = second && (o.reverse ? PAIR[second] : second);
+        if (two && (r.a === r.b || r.a === two)) add(`${r.i + 1}${r.a}=/${r.a === two ? r.b : two}`); // the reference base and another one
+        else if (r.a !== r.b) add(`${r.i + 1}${r.a}>${r.b}`);
+      }
+    }
+    return { list, reverse: o.reverse, same: o.same, length: rows.length, from: rows[0].i + 1, to: rows.at(-1).i + 1 };
+  }
+
+  /** Places of a motif or primer on both strands; IUPAC letters in the query match any of their bases. */
+  function search(seq, query) {
+    const q = query.toUpperCase().replace(/U/g, 'T').replace(/[^A-Z]/g, '');
+    if (!q || [...q].some((c) => !IUPAC[c])) return [];
+    const find = (p, reverse) => [...seq.matchAll(new RegExp(`(?=${[...p].map((c) => `[${IUPAC[c]}]`).join('')})`, 'g'))].map((m) => ({ start: m.index, length: p.length, reverse }));
+    const back = [...q].reverse().map((c) => PAIR[c] || 'N').join('');
+    return [...find(q, false), ...(back === q ? [] : find(back, true))].sort((a, b) => a.start - b.start);
+  }
+
+  // ---------- zip (stored, no compression) ----------
+
+  function crc32(u8) {
+    let c = ~0;
+    for (const v of u8) { c ^= v; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); }
+    return ~c >>> 0;
+  }
+  function zip(files) {
+    const parts = [], dir = [];
+    let at = 0, dirSize = 0;
+    for (const { name, data } of files) {
+      const nm = new TextEncoder().encode(name), local = new DataView(new ArrayBuffer(30)), central = new DataView(new ArrayBuffer(46));
+      // version 2.0, UTF-8 names, stored, 1 January 1980
+      const common = [[20, 2], [0x800, 2], [0, 2], [0, 2], [33, 2], [crc32(data), 4], [data.length, 4], [data.length, 4], [nm.length, 2]];
+      const put = (dv, o) => common.forEach(([v, s]) => { s === 2 ? dv.setUint16(o, v, true) : dv.setUint32(o, v, true); o += s; });
+      local.setUint32(0, 0x04034b50, true); put(local, 4);
+      central.setUint32(0, 0x02014b50, true); central.setUint16(4, 20, true); put(central, 6); central.setUint32(42, at, true);
+      parts.push(new Uint8Array(local.buffer), nm, data);
+      dir.push(new Uint8Array(central.buffer), nm);
+      at += 30 + nm.length + data.length; dirSize += 46 + nm.length;
+    }
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+    end.setUint32(12, dirSize, true); end.setUint32(16, at, true);
+    return [...parts, ...dir, new Uint8Array(end.buffer)];
+  }
+
+  return { open, basecall, save, fasta, shown, unsure, wrap, withCodes, compareOld, overlap, local, consensus, edit, readReference, variants, search, revcomp, pair: PAIR, zip, writeAbif };
+})();
+</script>
+<script>
+'use strict';
+// Published reference data, not from any sample. A read is compared with these to see which gene it is and which way it runs.
+globalThis.Reference = {
+  // Human mitochondrion NC_012920.1 (revised Cambridge Reference Sequence): COX1 5904-7445, CYTB 14747-15887, 12S 648-1601, 16S 1671-3229.
+  human: {
+    COI:
+    'ATGTTCGCCGACCGTTGACTATTCTCTACAAACCACAAAGACATTGGAACACTATACCTATTATTCGGCGCATGAGCTGGAGTCCTAGGCACAGCTCTAAGCCTCCTTATTCGAGCCGAG' +
+    'CTGGGCCAGCCAGGCAACCTTCTAGGTAACGACCACATCTACAACGTTATCGTCACAGCCCATGCATTTGTAATAATCTTCTTCATAGTAATACCCATCATAATCGGAGGCTTTGGCAAC' +
+    'TGACTAGTTCCCCTAATAATCGGTGCCCCCGATATGGCGTTTCCCCGCATAAACAACATAAGCTTCTGACTCTTACCTCCCTCTCTCCTACTCCTGCTCGCATCTGCTATAGTGGAGGCC' +
+    'GGAGCAGGAACAGGTTGAACAGTCTACCCTCCCTTAGCAGGGAACTACTCCCACCCTGGAGCCTCCGTAGACCTAACCATCTTCTCCTTACACCTAGCAGGTGTCTCCTCTATCTTAGGG' +
+    'GCCATCAATTTCATCACAACAATTATCAATATAAAACCCCCTGCCATAACCCAATACCAAACGCCCCTCTTCGTCTGATCCGTCCTAATCACAGCAGTCCTACTTCTCCTATCTCTCCCA' +
+    'GTCCTAGCTGCTGGCATCACTATACTACTAACAGACCGCAACCTCAACACCACCTTCTTCGACCCCGCCGGAGGAGGAGACCCCATTCTATACCAACACCTATTCTGATTTTTCGGTCAC' +
+    'CCTGAAGTTTATATTCTTATCCTACCAGGCTTCGGAATAATCTCCCATATTGTAACTTACTACTCCGGAAAAAAAGAACCATTTGGATACATAGGTATGGTCTGAGCTATGATATCAATT' +
+    'GGCTTCCTAGGGTTTATCGTGTGAGCACACCATATATTTACAGTAGGAATAGACGTAGACACACGAGCATATTTCACCTCCGCTACCATAATCATCGCTATCCCCACCGGCGTCAAAGTA' +
+    'TTTAGCTGACTCGCCACACTCCACGGAAGCAATATGAAATGATCTGCTGCAGTGCTCTGAGCCCTAGGATTCATCTTTCTTTTCACCGTAGGTGGCCTGACTGGCATTGTATTAGCAAAC' +
+    'TCATCACTAGACATCGTACTACACGACACGTACTACGTTGTAGCCCACTTCCACTATGTCCTATCAATAGGAGCTGTATTTGCCATCATAGGAGGCTTCATTCACTGATTTCCCCTATTC' +
+    'TCAGGCTACACCCTAGACCAAACCTACGCCAAAATCCATTTCACTATCATATTCATCGGCGTAAATCTAACTTTCTTCCCACAACACTTTCTCGGCCTATCCGGAATGCCCCGACGTTAC' +
+    'TCGGACTACCCCGATGCATACACCACATGAAACATCCTATCATCTGTAGGCTCATTCATTTCTCTAACAGCAGTAATATTAATAATTTTCATGATTTGAGAAGCCTTCGCTTCGAAGCGA' +
+    'AAAGTCCTAATAGTAGAAGAACCCTCCATAAACCTGGAGTGACTATATGGATGCCCCCCACCCTACCACACATTCGAAGAACCCGTATACATAAAATCTAGA',
+    CYTB:
+    'ATGACCCCAATACGCAAAACTAACCCCCTAATAAAATTAATTAACCACTCATTCATCGACCTCCCCACCCCATCCAACATCTCCGCATGATGAAACTTCGGCTCACTCCTTGGCGCCTGC' +
+    'CTGATCCTCCAAATCACCACAGGACTATTCCTAGCCATGCACTACTCACCAGACGCCTCAACCGCCTTTTCATCAATCGCCCACATCACTCGAGACGTAAATTATGGCTGAATCATCCGC' +
+    'TACCTTCACGCCAATGGCGCCTCAATATTCTTTATCTGCCTCTTCCTACACATCGGGCGAGGCCTATATTACGGATCATTTCTCTACTCAGAAACCTGAAACATCGGCATTATCCTCCTG' +
+    'CTTGCAACTATAGCAACAGCCTTCATAGGCTATGTCCTCCCGTGAGGCCAAATATCATTCTGAGGGGCCACAGTAATTACAAACTTACTATCCGCCATCCCATACATTGGGACAGACCTA' +
+    'GTTCAATGAATCTGAGGAGGCTACTCAGTAGACAGTCCCACCCTCACACGATTCTTTACCTTTCACTTCATCTTGCCCTTCATTATTGCAGCCCTAGCAACACTCCACCTCCTATTCTTG' +
+    'CACGAAACGGGATCAAACAACCCCCTAGGAATCACCTCCCATTCCGATAAAATCACCTTCCACCCTTACTACACAATCAAAGACGCCCTCGGCTTACTTCTCTTCCTTCTCTCCTTAATG' +
+    'ACATTAACACTATTCTCACCAGACCTCCTAGGCGACCCAGACAATTATACCCTAGCCAACCCCTTAAACACCCCTCCCCACATCAAGCCCGAATGATATTTCCTATTCGCCTACACAATT' +
+    'CTCCGATCCGTCCCTAACAAACTAGGAGGCGTCCTTGCCCTATTACTATCCATCCTCATCCTAGCAATAATCCCCATCCTCCATATATCCAAACAACAAAGCATAATATTTCGCCCACTA' +
+    'AGCCAATCACTTTATTGACTCCTAGCCGCAGACCTCCTCATTCTAACCTGAATCGGAGGACAACCAGTAAGCTACCCTTTTACCATCATTGGACAAGTAGCATCCGTACTATACTTCACA' +
+    'ACAATCCTAATCCTAATACCAACTATCTCCCTAATTGAAAACAAAATACTCAAATGGGCCT',
+    '12S':
+    'AATAGGTTTGGTCCTAGCCTTTCTATTAGCTCTTAGTAAGATTACACATGCAAGCATCCCCGTTCCAGTGAGTTCACCCTCTAAATCACCACGATCAAAAGGAACAAGCATCAAGCACGC' +
+    'AGCAATGCAGCTCAAAACGCTTAGCCTAGCCACACCCCCACGGGAAACAGCAGTGATTAACCTTTAGCAATAAACGAAAGTTTAACTAAGCTATACTAACCCCAGGGTTGGTCAATTTCG' +
+    'TGCCAGCCACCGCGGTCACACGATTAACCCAAGTCAATAGAAGCCGGCGTAAAGAGTGTTTTAGATCACCCCCTCCCCAATAAAGCTAAAACTCACCTGAGTTGTAAAAAACTCCAGTTG' +
+    'ACACAAAATAGACTACGAAAGTGGCTTTAACATATCTGAACACACAATAGCTAAGACCCAAACTGGGATTAGATACCCCACTATGCTTAGCCCTAAACCTCAACAGTTAAATCAACAAAA' +
+    'CTGCTCGCCAGAACACTACGAGCCACAGCTTAAAACTCAAAGGACCTGGCGGTGCTTCATATCCCTCTAGAGGAGCCTGTTCTGTAATCGATAAACCCCGATCAACCTCACCACCTCTTG' +
+    'CTCAGCCTATATACCGCCATCTTCAGCAAACCCTGATGAAGGCTACAAAGTAAGCGCAAGTACCCACGTAAAGACGTTAGGTCAAGGTGTAGCCCATGAGGTGGCAAGAAATGGGCTACA' +
+    'TTTTCTACCCCAGAAAACTACGATAGCCCTTATGAAACTTAAGGGTCGAAGGTGGATTTAGCAGTAAACTAAGAGTAGAGTGCTTAGTTGAACAGGGCCCTGAAGCGCGTACACACCGCC' +
+    'CGTCACCCTCCTCAAGTATACTTCAAAGGACATTTAACTAAAACCCCTACGCATTTATATAGAGGAGACAAGTCGTAACATGGTAAGTGTACTGGAAAGTGCACTTGGACGAAC',
+    '16S':
+    'GCTAAACCTAGCCCCAAACCCACTCCACCTTACTACCAGACAACCTTAGCCAAACCATTTACCCAAATAAAGTATAGGCGATAGAAATTGAAACCTGGCGCAATAGATATAGTACCGCAA' +
+    'GGGAAAGATGAAAAATTATAACCAAGCATAATATAGCAAGGACTAACCCCTATACCTTCTGCATAATGAATTAACTAGAAATAACTTTGCAAGGAGAGCCAAAGCTAAGACCCCCGAAAC' +
+    'CAGACGAGCTACCTAAGAACAGCTAAAAGAGCACACCCGTCTATGTAGCAAAATAGTGGGAAGATTTATAGGTAGAGGCGACAAACCTACCGAGCCTGGTGATAGCTGGTTGTCCAAGAT' +
+    'AGAATCTTAGTTCAACTTTAAATTTGCCCACAGAACCCTCTAAATCCCCTTGTAAATTTAACTGTTAGTCCAAAGAGGAACAGCTCTTTGGACACTAGGAAAAAACCTTGTAGAGAGAGT' +
+    'AAAAAATTTAACACCCATAGTAGGCCTAAAAGCAGCCACCAATTAAGAAAGCGTTCAAGCTCAACACCCACTACCTAAAAAATCCCAAACATATAACTGAACTCCTCACACCCAATTGGA' +
+    'CCAATCTATCACCCTATAGAAGAACTAATGTTAGTATAAGTAACATGAAAACATTCTCCTCCGCATAAGCCTGCGTCAGATTAAAACACTGAACTGACAATTAACAGCCCAATATCTACA' +
+    'ATCAACCAACAAGTCATTATTACCCTCACTGTCAACCCAACACAGGCATGCTCATAAGGAAAGGTTAAAAAAAGTAAAAGGAACTCGGCAAATCTTACCCCGCCTGTTTACCAAAAACAT' +
+    'CACCTCTAGCATCACCAGTATTAGAGGCACCGCCTGCCCAGTGACACATGTTTAACGGCCGCGGTACCCTAACCGTGCAAAGGTAGCATAATCACTTGTTCCTTAAATAGGGACCTGTAT' +
+    'GAATGGCTCCACGAGGGTTCAGCTGTCTCTTACTTTTAACCAGTGAAATTGACCTGCCCGTGAAGAGGCGGGCATAACACAGCAAGACGAGAAGACCCTATGGAGCTTTAATTTATTAAT' +
+    'GCAAACAGTACCTAACAAACCCACAGGTCCTAAACTACCAAACCTGCATTAAAAATTTCGGTTGGGGCGACCTCGGAGCAGAACCCAACCTCCGAGCAGTACATGCTAAGACTTCACCAG' +
+    'TCAAAGCGAACTACTATACTCAATTGATCCAATAACTTGACCAACGGAACAAGTTACCCTAGGGATAACAGCGCAATCCTATTCTAGAGTCCATATCAACAATAGGGTTTACGACCTCGA' +
+    'TGTTGGATCAGGACATCCCGATGGTGCAGCCGCTATTAAAGGTTCGTTTGTTCAACGATTAAAGTCCTACGTGATCTGAGTTCAGACCGGAGTAATCCAGGTCGGTTTCTATCTACNTTC' +
+    'AAATTCCTCCCTGTACGAAAGGACAAGAGAAATAAGGCCTACTTCACAAAGCGCCTTCCCCCGTAAATGATATCATCTCAACTTAGTATTATACCCACACCCACCCAAGAACAGGGTTT',
+  },
+  // Proteins: COX1 and CYTB of the same human sequence; rbcL and matK of thale cress, chloroplast NC_000932.1.
+  protein: {
+    COI:
+    'MFADRWLFSTNHKDIGTLYLLFGAWAGVLGTALSLLIRAELGQPGNLLGNDHIYNVIVTAHAFVMIFFMVMPIMIGGFGNWLVPLMIGAPDMAFPRMNNMSFWLLPPSLLLLLASAMVEA' +
+    'GAGTGWTVYPPLAGNYSHPGASVDLTIFSLHLAGVSSILGAINFITTIINMKPPAMTQYQTPLFVWSVLITAVLLLLSLPVLAAGITMLLTDRNLNTTFFDPAGGGDPILYQHLFWFFGH' +
+    'PEVYILILPGFGMISHIVTYYSGKKEPFGYMGMVWAMMSIGFLGFIVWAHHMFTVGMDVDTRAYFTSATMIIAIPTGVKVFSWLATLHGSNMKWSAAVLWALGFIFLFTVGGLTGIVLAN' +
+    'SSLDIVLHDTYYVVAHFHYVLSMGAVFAIMGGFIHWFPLFSGYTLDQTYAKIHFTIMFIGVNLTFFPQHFLGLSGMPRRYSDYPDAYTTWNILSSVGSFISLTAVMLMIFMIWEAFASKR' +
+    'KVLMVEEPSMNLEWLYGCPPPYHTFEEPVYMKS',
+    CYTB:
+    'MTPMRKTNPLMKLINHSFIDLPTPSNISAWWNFGSLLGACLILQITTGLFLAMHYSPDASTAFSSIAHITRDVNYGWIIRYLHANGASMFFICLFLHIGRGLYYGSFLYSETWNIGIILL' +
+    'LATMATAFMGYVLPWGQMSFWGATVITNLLSAIPYIGTDLVQWIWGGYSVDSPTLTRFFTFHFILPFIIAALATLHLLFLHETGSNNPLGITSHSDKITFHPYYTIKDALGLLLFLLSLM' +
+    'TLTLFSPDLLGDPDNYTLANPLNTPPHIKPEWYFLFAYTILRSVPNKLGGVLALLLSILILAMIPILHMSKQQSMMFRPLSQSLYWLLAADLLILTWIGGQPVSYPFTIIGQVASVLYFT' +
+    'TILILMPTISLIENKMLKWA',
+    RBCL:
+    'MSPQTETKASVGFKAGVKEYKLTYYTPEYETKDTDILAAFRVTPQPGVPPEEAGAAVAAESSTGTWTTVWTDGLTSLDRYKGRCYHIEPVPGEETQFIAYVAYPLDLFEEGSVTNMFTSI' +
+    'VGNVFGFKALAALRLEDLRIPPAYTKTFQGPPHGIQVERDKLNKYGRPLLGCTIKPKLGLSAKNYGRAVYECLRGGLDFTKDDENVNSQPFMRWRDRFLFCAEAIYKSQAETGEIKGHYL' +
+    'NATAGTCEEMIKRAVFARELGVPIVMHDYLTGGFTANTSLSHYCRDNGLLLHIHRAMHAVIDRQKNHGMHFRVLAKALRLSGGDHIHAGTVVGKLEGDRESTLGFVDLLRDDYVEKDRSR' +
+    'GIFFTQDWVSLPGVLPVASGGIHVWHMPALTEIFGDDSVLQFGGGTLGHPWGNAPGAVANRVALEACVQARNEGRDLAVEGNEIIREACKWSPELAAACEVWKEITFNFPTIDKLDGQE',
+    MATK:
+    'MDKFQGYLEFDGARQQSFLYPLFFREYIYVLAYDHGLNRLNRNRYIFLENADYDKKYSSLITKRLILRMYEQNRLIIPTKDVNQNSFLGHTSLFYYQMISVLFAVIVEIPFSLRLGSSFQ' +
+    'GKQLKKSYNLQSIHSIFPFLEDKLGHFNYVLDVLIPYPIHLEILVQTLRYRVKDASSLHFFRFCLYEYCNWKNFYIKKKSILNPRFFLFLYNSHVCEYESIFFFLRKRSSHLRSTSYEVL' +
+    'FERIVFYGKIHHFFKVFVNNFPAILGLLKDPFIHYVRYHGRCILATKDTPLLMNKWKYYFVNLWQCYFSVWFQSQKVNINQLSKDNLEFLGYLSSLRLNPLVVRSQMLENSFLIDNVRIK' +
+    'LDSKIPISSIIGSLAKDKFCNVLGHPISKATWTDSSDSDILNRFVRICRNISHYYSGSSKKKNLYRIKYILRLCCVKTLARKHKSTVRTFLKRLGSGLLEEFLTGEDQVLSLIFPRSYYA' +
+    'SKRLYRVRIWYLDILYLNDLVNHE',
+  },
+  // The 658 bases between the Folmer primers, counted from 0 in the human COX1 above.
+  barcode: [47, 705],
+  // BLOSUM62 (Henikoff and Henikoff 1992), in the order of aminoAcids.
+  aminoAcids: 'ARNDCQEGHILKMFPSTWYV',
+  blosum62: [
+    '4 -1 -2 -2 0 -1 -1 0 -2 -1 -1 -1 -1 -2 -1 1 0 -3 -2 0',
+    '-1 5 0 -2 -3 1 0 -2 0 -3 -2 2 -1 -3 -2 -1 -1 -3 -2 -3',
+    '-2 0 6 1 -3 0 0 0 1 -3 -3 0 -2 -3 -2 1 0 -4 -2 -3',
+    '-2 -2 1 6 -3 0 2 -1 -1 -3 -4 -1 -3 -3 -1 0 -1 -4 -3 -3',
+    '0 -3 -3 -3 9 -3 -4 -3 -3 -1 -1 -3 -1 -2 -3 -1 -1 -2 -2 -1',
+    '-1 1 0 0 -3 5 2 -2 0 -3 -2 1 0 -3 -1 0 -1 -2 -1 -2',
+    '-1 0 0 2 -4 2 5 -2 0 -3 -3 1 -2 -3 -1 0 -1 -3 -2 -2',
+    '0 -2 0 -1 -3 -2 -2 6 -2 -4 -4 -2 -3 -3 -2 0 -2 -2 -3 -3',
+    '-2 0 1 -1 -3 0 0 -2 8 -3 -3 -1 -2 -1 -2 -1 -2 -2 2 -3',
+    '-1 -3 -3 -3 -1 -3 -3 -4 -3 4 2 -3 1 0 -3 -2 -1 -3 -1 3',
+    '-1 -2 -3 -4 -1 -2 -3 -4 -3 2 4 -2 2 0 -3 -2 -1 -2 -1 1',
+    '-1 2 0 -1 -3 1 1 -2 -1 -3 -2 5 -1 -3 -1 0 -1 -3 -2 -2',
+    '-1 -1 -2 -3 -1 0 -2 -3 -2 1 2 -1 5 0 -2 -1 -1 -1 -1 1',
+    '-2 -3 -3 -3 -2 -3 -3 -3 -1 0 0 -3 0 6 -4 -2 -2 1 3 -1',
+    '-1 -2 -2 -1 -3 -1 -1 -2 -2 -3 -3 -1 -2 -4 7 -1 -1 -4 -3 -2',
+    '1 -1 1 0 -1 0 0 0 -1 -2 -2 0 -1 -2 -1 4 1 -3 -2 -2',
+    '0 -1 0 -1 -1 -1 -1 -2 -2 -1 -1 -1 -1 -2 -1 1 5 -2 -2 0',
+    '-3 -3 -4 -4 -2 -2 -3 -2 -2 -3 -2 -3 -1 1 -4 -3 -2 11 2 -3',
+    '-2 -2 -2 -3 -2 -1 -2 -3 2 -1 -1 -2 -1 3 -3 -2 -2 2 7 -1',
+    '0 -3 -3 -3 -1 -2 -2 -3 -3 3 1 -2 1 -1 -2 -2 0 -3 -1 4',
+  ].map((r) => r.split(' ').map(Number)),
+  // [gene, name, F or R, 5'-3' sequence]; inosine is written as N. Sources:
+  // animals: Staats et al. 2016, table 1, https://doi.org/10.1007/s00216-016-9595-8
+  // plants and ITS2-S2F/S3R: https://doi.org/10.1038/s41598-020-64919-z ; ITS: https://unite.ut.ee/primers.php
+  // M13 tails: EMBL ELLS, Amplification primers DNA barcoding
+  primers: [
+    ['COI', 'LCO1490', 'F', 'GGTCAACAAATCATAAAGATATTGG'],
+    ['COI', 'HCO2198', 'R', 'TAAACTTCAGGGTGACCAAAAAATCA'],
+    ['COI', 'jgHCO2198', 'R', 'TANACYTCNGGRTGNCCRAARAAYCA'],
+    ['COI', 'mlCOIintF', 'F', 'GGWACWGGWTGAACWGTWTAYCCYCC'],
+    ['COI', 'LepF1', 'F', 'ATTCAACCAATCATAAAGATATTGG'],
+    ['COI', 'LepR1', 'R', 'TAAACTTCTGGATGTCCAAAAAATCA'],
+    ['COI', 'VF1d', 'F', 'TCTCAACCAACCACAARGAYATYGG'],
+    ['COI', 'VR1d', 'R', 'TAGACTTCTGGGTGGCCRAARAAYCA'],
+    ['COI', 'VF2', 'F', 'CAACCAACCACAAAGACATTGGCAC'],
+    ['COI', 'FishF2', 'F', 'CGACTAATCATAAAGATATCGGCAC'],
+    ['COI', 'FishR2', 'R', 'ACTTCAGGGTGACCGAAGAATCAGAA'],
+    ['COI', 'FR1d', 'R', 'ACCTCAGGGTGTCCGAARAAYCARAA'],
+    ['COI', 'BirdF1', 'F', 'TTCTCCAACCACAAAGACATTGGCAC'],
+    ['COI', 'BirdR1', 'R', 'ACGTGGGAGATAATTCCAAATCCTG'],
+    ['COI', 'RepCOI-F', 'F', 'TNTTMTCAACNAACCACAAAGA'],
+    ['COI', 'RepCOI-R', 'R', 'ACTTCTGGRTGKCCAAARAATCA'],
+    ['CYTB', 'L14724', 'F', 'CGAAGCTTGATATGAAAAACCATCGTTG'],
+    ['CYTB', 'H15915', 'R', 'AACTGCAGTCATCTCCGGTTTACAAGAC'],
+    ['CYTB', 'L14816', 'F', 'CCATCCAACATCTCAGCATGATGAAA'],
+    ['CYTB', 'H15173', 'R', 'CCCCTCGAATGATATTTGTCCTCA'],
+    ['CYTB', 'L14841', 'F', 'AAAAAGCTTCCATCCAACATCTCAGCATGATGAAA'],
+    ['CYTB', 'H15149', 'R', 'AAACTGCAGCCCCTCAGAATGATATTTGTCCTCA'],
+    ['16S', '16Sar-L', 'F', 'CGCCTGTTTATCAAAAACAT'],
+    ['16S', '16Sbr-H', 'R', 'CCGGTCTGAACTCAGATCACGT'],
+    ['12S', 'L1085', 'F', 'CCCAAACTGGGATTAGATACCC'],
+    ['12S', 'H1259', 'R', 'GTTTGCTGAAGATGGCGGTA'],
+    ['RBCL', 'rbcLa-F', 'F', 'ATGTCACCACAAACAGAGACTAAAGC'],
+    ['RBCL', 'rbcLa-R', 'R', 'GTAAAATCAAGTCCACCRCG'],
+    ['RBCL', 'rbcL-1f', 'F', 'ATGTCACCACAAACAGAAAC'],
+    ['RBCL', 'rbcL-724r', 'R', 'TCGCATGTACCTGCAGTAGC'],
+    ['MATK', 'matK-3F-KIM', 'F', 'CGTACAGTACTTTTGTGTTTACGAG'],
+    ['MATK', 'matK-1R-KIM', 'R', 'ACCCAGTCCATCTGGAAATCTTGGTTC'],
+    ['MATK', 'matK-390F', 'F', 'CGATCTATTCATTCAATATTTC'],
+    ['MATK', 'matK-1326R', 'R', 'TCTAGCACACGAAAGTCGAAGT'],
+    ['ITS', 'ITS1', 'F', 'TCCGTAGGTGAACCTGCGG'],
+    ['ITS', 'ITS1F', 'F', 'CTTGGTCATTTAGAGGAAGTAA'],
+    ['ITS', 'ITS5', 'F', 'GGAAGTAAAAGTCGTAACAAGG'],
+    ['ITS', 'ITS3', 'F', 'GCATCGATGAAGAACGCAGC'],
+    ['ITS', 'ITS2', 'R', 'GCTGCGTTCTTCATCGATGC'],
+    ['ITS', 'ITS4', 'R', 'TCCTCCGCTTATTGATATGC'],
+    ['ITS', 'ITS2-S2F', 'F', 'ATGCGATACTTGGTGTGAAT'],
+    ['ITS', 'ITS2-S3R', 'R', 'GACGCTTCTCCAGACTACAAT'],
+    ['M13', 'M13F', 'F', 'TGTAAAACGACGGCCAGT'],
+    ['M13', 'M13R', 'R', 'CAGGAAACAGCTATGAC'],
+  ],
+};
+</script>
+<script>
+'use strict';
+// From sequencer reads to a sequence that is ready for a species search. No screen, no network.
+// basecall.js (from Sanger Rebasecaller) supplies the .ab1 reader, the overlap and the consensus.
+globalThis.Calc = (() => {
+  const LIMITS = { usable: 100, advised: 180, full: 500, unsure: 20, unread: 10, mixed: 0.03, human: 0.97 };
+  const fail = (code) => Object.assign(new Error(code), { code });
+  const IUPAC = { A: 'A', C: 'C', G: 'G', T: 'T', R: 'AG', Y: 'CT', S: 'CG', W: 'AT', K: 'GT', M: 'AC', B: 'CGT', D: 'AGT', H: 'ACT', V: 'ACG', N: 'ACGT' };
+  const flip = Sanger.revcomp;
+
+  // ---------- reading files ----------
+
+  /** An .ab1 file. The sequencer's own bases are used; without them the trace is read again. */
+  function readAb1(name, bytes) {
+    const file = Sanger.open(bytes), text = (t) => String.fromCharCode(...t.data).toUpperCase();
+    let call = null, again = null;
+    for (const v of [1, 2]) { // 1 holds changes somebody made by hand, 2 the calls of the sequencer
+      const bases = file.tags.get('PBAS' + v), quality = file.tags.get('PCON' + v), places = file.tags.get('PLOC' + v);
+      if (call || !bases || !quality || !places) continue;
+      const seq = text(bases).replace(/[^A-Z]/g, 'N'), qual = [...quality.data], dv = new DataView(places.data.buffer, places.data.byteOffset, places.data.byteLength);
+      const pos = Array.from({ length: places.data.length >> 1 }, (_, i) => dv.getInt16(2 * i));
+      if (seq.length >= 50 && seq.length === qual.length && seq.length === pos.length && qual.some((q) => q > 0 && q < 99)) call = { seq, qual, pos };
+    }
+    try { again = Sanger.basecall(file.traces, file.order); } catch (e) { if (!e.code) throw e; }
+    if (!call && !again) throw fail('unreadable');
+    const mixed = again ? again.pos.filter((_, i) => again.second[i]) : [];
+    return { name, source: call ? 'machine' : 'trace', ...(call || { seq: again.seq, qual: again.qual, pos: again.pos }), mixed, clean: again ? [again.pos[0], again.pos.at(-1)] : null };
+  }
+
+  /** FASTA or plain bases; there is no quality in it, so only the N's at the ends can be trimmed. */
+  function readText(name, text) {
+    const parts = text.trim().startsWith('>') ? text.trim().split(/^>/m).slice(1).map((p) => { const [head, ...rest] = p.split(/\r?\n/); return [head.trim() || name, rest.join('')]; }) : [[name, text]];
+    return parts.map(([title, body]) => {
+      const seq = body.replace(/[\s\d*.-]/g, '').toUpperCase().replace(/U/g, 'T');
+      if (!seq || /[^ACGTRYSWKMBDHVN]/.test(seq)) throw fail('nodna');
+      return { name: title, source: 'text', seq, qual: null, pos: null, mixed: [], clean: null };
+    });
+  }
+
+  // ---------- trimming ----------
+
+  /** The stretch with the best quality (Mott trimming, as in phred, with an error chance of 2%). */
+  function trim({ seq, qual }) {
+    if (!qual) { const a = seq.search(/[^N]/); return a < 0 ? [0, 0] : [a, seq.replace(/N+$/, '').length]; }
+    let best = 0, start = 0, run = 0, span = [0, 0];
+    qual.forEach((q, i) => {
+      run += 0.02 - 10 ** (-(seq[i] === 'N' ? 0 : q) / 10);
+      if (run <= 0) { run = 0; start = i + 1; } else if (run > best) { best = run; span = [start, i + 1]; }
+    });
+    return span;
+  }
+
+  const fits = (base, code) => base !== 'N' && [...IUPAC[base]].every((b) => IUPAC[code].includes(b));
+  /** Primers at the ends. seq is the trimmed read; returns what to keep. A primer in the middle is left alone. */
+  function primers(seq, names = []) {
+    const found = [];
+    let from = 0, to = seq.length;
+    for (const [gene, name, dir, primer] of Reference.primers) {
+      for (const front of [true, false]) {
+        const p = front ? primer : flip(primer), n = p.length, reach = 40;
+        let hit = null;
+        // The outer end of a primer may already be gone, as long as 12 bases of it are left.
+        for (let at = front ? 12 - n : Math.max(0, seq.length - n - reach); front ? at <= reach : at <= seq.length - 12; at++) {
+          const a = Math.max(0, -at), b = Math.min(n, seq.length - at);
+          if (b - a < 12) continue;
+          let wrong = 0;
+          const max = b - a < n ? Math.floor((b - a) / 12) : Math.floor(n / 6);
+          for (let k = a; k < b && wrong <= max; k++) if (!fits(seq[at + k], p[k])) wrong++;
+          if (wrong <= max && (!hit || wrong / (b - a) < hit.wrong)) hit = { wrong: wrong / (b - a), size: b - a, cut: front ? at + n : at };
+        }
+        if (hit) found.push({ gene, name, reverse: front === (dir === 'R'), front, ...hit });
+      }
+    }
+    const plain = names.map((x) => x.toLowerCase().replace(/[^a-z0-9]/g, ''));
+    const known = (f) => f.gene !== 'M13' && plain.some((x) => x.includes(f.name.toLowerCase().replace(/[^a-z0-9]/g, '')));
+    // Many primers share one place, so a primer from the file name goes first. An M13 tail lies further out than the primer behind it.
+    const pick = (front) => found.filter((f) => f.front === front)
+      .sort((a, b) => (a.gene === 'M13') - (b.gene === 'M13') || known(b) - known(a) || a.wrong - b.wrong || b.size - a.size)[0];
+    const start = pick(true), end = pick(false);
+    if (start) from = Math.max(0, start.cut);
+    if (end) to = Math.min(seq.length, end.cut);
+    return { from, to: Math.max(from, to), start, end };
+  }
+
+  // ---------- which gene, which way round ----------
+
+  const CODE = 'FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG'; // TCAG order, standard code
+  function translate(seq, frame, mitochondrial) {
+    let out = '';
+    for (let i = frame; i + 3 <= seq.length; i += 3) {
+      const c = seq.slice(i, i + 3), k = [...c].reduce((s, b) => s * 4 + 'TCAG'.indexOf(b), 0);
+      if (/[^ACGT]/.test(c)) out += 'X';
+      else if (mitochondrial && c === 'TGA') out += 'W';
+      else if (mitochondrial && c === 'ATA') out += 'M';
+      else if (mitochondrial && (c === 'AGA' || c === 'AGG')) out += 'S'; // serine in most invertebrates; rare inside vertebrate genes
+      else out += CODE[k];
+    }
+    return out;
+  }
+
+  const letter = Object.fromEntries([...Reference.aminoAcids].map((a, i) => [a, i]));
+  /** Smith-Waterman for proteins, without the path: only score, start and end. */
+  function protein(a, b) {
+    const w = b.length + 1, col = [...b].map((c) => letter[c]);
+    let prev = new Int32Array(w), from = new Int32Array(w), best = { score: 0 }; // from: where the alignment that ends here began
+    for (let i = 1; i <= a.length; i++) {
+      const row = new Int32Array(w), begin = new Int32Array(w), scores = Reference.blosum62[letter[a[i - 1]]], other = a[i - 1] === '*' ? -4 : -1;
+      for (let j = 1; j < w; j++) {
+        const d = prev[j - 1] + (scores ? scores[col[j - 1]] : other), u = prev[j] - 10, l = row[j - 1] - 10;
+        const s = Math.max(0, d, u, l);
+        row[j] = s;
+        begin[j] = s === 0 ? 0 : s === d ? (prev[j - 1] ? from[j - 1] : (i - 1) * 4096 + j - 1) : s === u ? from[j] : begin[j - 1];
+        if (s > best.score) best = { score: s, a1: i, b1: j, a0: Math.floor(begin[j] / 4096), b0: begin[j] % 4096 };
+      }
+      prev = row; from = begin;
+    }
+    return best;
+  }
+
+  /** Where the frame of x goes over into that of y: the place that costs the least of both alignments. */
+  function border(x, y, ref) {
+    if (x.b1 <= y.b0) return Math.round((x.to + y.from) / 2);
+    const worth = (h, shift, b) => Reference.blosum62[letter[h.aa[b + shift]]]?.[letter[ref[b]]] ?? -4;
+    let loss = 0, best = Infinity, at = y.b0;
+    for (let b = y.b0; b < x.b1; b++) loss += worth(x, x.a1 - x.b1, b);
+    for (let b = y.b0; b <= x.b1; b++) {
+      if (loss < best) { best = loss; at = b; }
+      if (b < x.b1) loss += worth(y, y.a0 - y.b0, b) - worth(x, x.a1 - x.b1, b);
+    }
+    return (at + x.a1 - x.b1) * 3 + x.frame;
+  }
+
+  const SURE = 90; // protein score; random sequences stay below 60 (see test.js)
+  const LOCUS = 'GCATCGATGAAGAACGCAGC'; // conserved 5.8S site inside ITS, the place of primer ITS3
+  /** Gene, strand, and for coding genes the reading frame, stop codons and shifts of the frame. */
+  function identify(seq) {
+    const strands = [seq, flip(seq)], hits = [];
+    for (const gene of Object.keys(Reference.protein)) {
+      const mito = gene === 'COI' || gene === 'CYTB';
+      strands.forEach((s, k) => [0, 1, 2].forEach((frame) => {
+        const aa = translate(s, frame, mito), hit = protein(aa, Reference.protein[gene]);
+        if (hit.score >= SURE / 2) hits.push({ gene, reverse: k === 1, frame, aa, ...hit, from: hit.a0 * 3 + frame, to: hit.a1 * 3 + frame });
+      }));
+    }
+    const top = hits.sort((a, b) => b.score - a.score)[0];
+    if (top?.score >= SURE) {
+      // The rest of the gene in another frame means that a base is missing or extra somewhere in between.
+      const before = (x, y) => x.from < y.from - 60 && x.b0 < y.b0 - 20 && x.to < y.to - 60 && x.b1 < y.b1 - 20;
+      const chain = [top];
+      for (const h of hits) {
+        if (h.gene !== top.gene || h.reverse !== top.reverse) continue;
+        if (h.frame !== chain[0].frame && before(h, chain[0])) chain.unshift(h);
+        else if (h.frame !== chain.at(-1).frame && before(chain.at(-1), h)) chain.push(h);
+      }
+      const shifts = chain.slice(1).map((h, i) => border(chain[i], h, Reference.protein[top.gene])), stops = [];
+      chain.forEach((h, c) => {
+        for (let i = h.a0; i < h.a1; i++) {
+          const at = i * 3 + h.frame;
+          if (h.aa[i] === '*' && at >= (shifts[c - 1] ?? 0) && at < (shifts[c] ?? Infinity)) stops.push(at);
+        }
+      });
+      const first = chain[0], end = chain.at(-1);
+      return { gene: top.gene, reverse: top.reverse, score: top.score, stops, shifts,
+        covers: [first.b0 * 3 - first.from, end.b1 * 3 + (seq.length - end.to)] }; // ends of the read, counted in the reference gene
+    }
+    for (const [k, s] of strands.entries()) {
+      for (let i = 0; i + LOCUS.length <= s.length; i++) {
+        let wrong = 0;
+        for (let j = 0; j < LOCUS.length && wrong < 3; j++) if (s[i + j] !== LOCUS[j]) wrong++;
+        if (wrong < 3) return { gene: 'ITS', reverse: k === 1, stops: [], shifts: [] };
+      }
+    }
+    const rna = ['12S', '16S'].flatMap((gene) => strands.map((s, k) => ({ gene, reverse: k === 1, score: Sanger.local(s, Reference.human[gene]).score }))).sort((a, b) => b.score - a.score)[0];
+    return rna.score >= 40 ? { gene: rna.gene, reverse: rna.reverse, stops: [], shifts: [] } : null;
+  }
+
+  /** Share of bases equal to human mitochondrial DNA, for the genes that have a human reference. */
+  function human(seq, gene) {
+    if (!Reference.human[gene]) return null;
+    const { pairs } = Sanger.local(seq, Reference.human[gene]), same = pairs.filter(([i, j]) => i !== null && j !== null && seq[i] === Reference.human[gene][j]).length;
+    return pairs.length >= 100 ? same / pairs.length : null;
+  }
+
+  // ---------- forward and reverse ----------
+
+  const NAMES = new Map(Reference.primers.map(([, name, dir]) => [name.toLowerCase().replace(/[^a-z0-9]/g, ''), dir]));
+  for (const [k, v] of [['f', 'F'], ['fw', 'F'], ['fwd', 'F'], ['forward', 'F'], ['r', 'R'], ['rv', 'R'], ['rev', 'R'], ['reverse', 'R'], ['lco', 'F'], ['hco', 'R']]) NAMES.set(k, v);
+  const parts = (name) => name.replace(/\.[a-z0-9]{1,5}$/i, '').split(/[_\s.-]+/).filter(Boolean);
+  const direction = (part) => NAMES.get(part.toLowerCase());
+  const isWell = (part) => /^[A-H](0?[1-9]|1[0-2])$/i.test(part);
+  /** Pairs of names that differ only in the direction, and if needed in the well: [[forward, reverse]]. */
+  function pairNames(names) {
+    const split = names.map(parts), pairs = [], used = new Set();
+    for (const wells of [false, true]) { // first without, then with a different well
+      const match = (i, j) => {
+        const a = split[i], b = split[j];
+        if (a.length !== b.length) return false;
+        let turned = 0, shared = 0;
+        for (let k = 0; k < a.length; k++) {
+          if (a[k].toLowerCase() === b[k].toLowerCase()) shared++;
+          else if (direction(a[k]) === 'F' && direction(b[k]) === 'R') turned++;
+          else if (!(wells && isWell(a[k]) && isWell(b[k]))) return false;
+        }
+        return turned === 1 && shared > 0;
+      };
+      const free = names.map((_, i) => i).filter((i) => !used.has(i)), made = [];
+      for (const i of free) {
+        const mates = free.filter((j) => j !== i && match(i, j));
+        if (mates.length === 1 && free.filter((k) => k !== mates[0] && match(k, mates[0])).length === 1) made.push([i, mates[0]]);
+      }
+      for (const [i, j] of made) { pairs.push([i, j]); used.add(i).add(j); }
+    }
+    return pairs;
+  }
+
+  const cut = (r, [a, b]) => ({ ...r, seq: r.seq.slice(a, b), qual: r.qual && r.qual.slice(a, b), pos: r.pos && r.pos.slice(a, b) });
+  const turn = (r) => ({ ...r, seq: flip(r.seq), qual: r.qual && [...r.qual].reverse(), pos: r.pos && [...r.pos].reverse() });
+
+  /** One sequence from two reads; null when they do not overlap. */
+  function join(one, two) {
+    const plain = (r) => ({ seq: r.seq, qual: r.qual || Array(r.seq.length).fill(LIMITS.unsure), second: [], checked: [] });
+    const a = plain(one), b = plain(two), o = Sanger.overlap(a, b);
+    if (!o || o.rows.length < 50) return null;
+    const c = Sanger.consensus(a, b, o), kept = c.cols.filter((x) => x.b !== '-');
+    return { seq: kept.map((x) => x.b).join(''), qual: kept.map((x) => x.q), overlap: o.rows.length, conflicts: c.conflicts };
+  }
+
+  // ---------- one specimen ----------
+
+  /** reads: one read, or a forward and a reverse read. Gives the sequence to search with and what to look at first. */
+  function prepare(reads) {
+    const spans = reads.map(trim), trimmed = reads.map((r, i) => cut(r, spans[i]));
+    const notes = [], say = (level, key, vars = {}) => notes.push({ level, key, vars }); // level: ok, look or stop
+    let work = trimmed[0], joined = null;
+    if (reads.length === 2) {
+      joined = Math.min(...trimmed.map((r) => r.seq.length)) >= 50 ? join(...trimmed) : null;
+      if (joined) work = { ...joined, pos: null };
+      else work = trimmed.reduce((a, b) => (b.seq.length > a.seq.length ? b : a));
+    }
+    const lead = trimmed.indexOf(work); // the read that is used alone, or -1 for a pair
+    const ends = primers(work.seq, reads.map((r) => r.name)), before = work.seq.length;
+    work = cut(work, [ends.from, ends.to]);
+    let gene = work.seq.length >= 60 ? identify(work.seq) : null;
+    const named = [ends.start, ends.end].filter((p) => p && p.gene !== 'M13');
+    if (!gene && named.length) gene = { gene: named[0].gene, reverse: named[0].reverse, stops: [], shifts: [], fromPrimer: true };
+    const reverse = Boolean(gene?.reverse);
+    if (reverse) work = turn(work);
+    const seq = [...work.seq].map((b, i) => (work.qual && work.qual[i] < LIMITS.unread ? 'N' : b)).join('');
+    const n = seq.length, unread = (seq.match(/N/g) || []).length, low = work.qual ? work.qual.filter((q) => q < LIMITS.unsure).length : null;
+    const error = work.qual && n ? work.qual.reduce((s, q) => s + 10 ** (-q / 10), 0) : null; // expected number of wrong bases
+
+    if (n < LIMITS.usable) say('stop', 'short', { n, min: LIMITS.usable });
+    else if (n < LIMITS.advised) say('look', 'shortish', { n, min: LIMITS.advised });
+    else if (gene?.gene === 'COI' && n < LIMITS.full) say('look', 'partial', { n, min: LIMITS.full });
+    else say('ok', 'length', { n });
+    // Place in the reference gene, if no base is missing or extra: then samples can be compared without an alignment.
+    const place = gene?.covers && !gene.shifts.length && gene.covers[1] - gene.covers[0] === n ? gene.covers[0] : null;
+    let covered = null, offset = 0; // offset: where the sequence starts in the COI barcode
+    if (gene?.gene === 'COI' && gene.covers) {
+      const [a, b] = Reference.barcode;
+      covered = Math.max(0, Math.min(b, gene.covers[1]) - Math.max(a, gene.covers[0]));
+      offset = gene.covers[0] - a;
+      if (n >= LIMITS.usable && covered < 100) say('look', 'outside');
+    }
+    if (n >= LIMITS.usable) {
+      if (work.qual) say(unread / n > 0.01 || low / n > 0.1 ? 'look' : 'ok', 'quality', { low, unread, error: Math.max(0, error) });
+      else say('look', 'noQuality', { unread });
+      if (joined) say(joined.conflicts / joined.overlap > 0.02 ? 'look' : 'ok', 'pair', { overlap: joined.overlap, conflicts: joined.conflicts });
+      else if (reads.length === 2) say('look', 'noPair', { name: reads[lead].name });
+      // Second peaks, counted in the part of each trace that is used.
+      const seen = trimmed.map((r) => (r.pos?.length && r.clean ? { peaks: r.mixed.filter((p) => p >= r.pos[0] && p <= r.pos.at(-1)).length, of: r.pos.length } : null)).filter((x, i) => x && (joined || i === lead));
+      if (seen.length) {
+        const worst = seen.reduce((a, b) => (b.peaks / b.of > a.peaks / a.of ? b : a));
+        say(worst.peaks / worst.of > LIMITS.mixed ? 'look' : 'ok', 'mixed', worst);
+      }
+      if (gene) {
+        if (gene.score) { // a coding gene that was recognised by its protein
+          const at = (p) => p + 1;
+          if (gene.shifts.length) say('look', 'shift', { n: gene.shifts.length, at: gene.shifts.map(at).join(', ') });
+          if (gene.stops.length) say('look', 'stops', { n: gene.stops.length, at: gene.stops.map(at).join(', ') });
+          if (!gene.shifts.length && !gene.stops.length) say('ok', 'open');
+        }
+        const same = human(seq, gene.gene);
+        if (same >= LIMITS.human) say('look', 'human', { pct: Math.floor(same * 1000) / 10 });
+        else if (same !== null) say('ok', 'notHuman', { pct: Math.floor(same * 1000) / 10 });
+      } else say('look', 'unknown');
+    }
+    const verdict = notes.some((x) => x.level === 'stop') ? 'stop' : notes.some((x) => x.level === 'look') ? 'look' : 'ok';
+    return { seq, qual: work.qual, gene: gene?.gene || null, sureGene: Boolean(gene && !gene.fromPrimer), reverse, covered, offset, place, marks: [...(gene?.stops || []), ...(gene?.shifts || [])], notes, verdict, joined, lead, spans, trimmed,
+      primers: [ends.start, ends.end].filter(Boolean).map((p) => p.name), removed: before - (ends.to - ends.from), ends, low, unread };
+  }
+
+  /** Name for a FASTA header: no spaces, because search sites read only up to the first one. */
+  const label = (name) => name.replace(/\.(ab1|abi|seq|fa|fas|fasta|txt)$/i, '').trim().replace(/[\s>|;,]+/g, '_') || 'sequence';
+  const fasta = (name, seq) => `>${label(name)}\n${seq.replace(/.{60}(?=.)/g, '$&\n')}\n`;
+  const blastLink = (name, seq) => `https://blast.ncbi.nlm.nih.gov/Blast.cgi?PROGRAM=blastn&PAGE_TYPE=BlastSearch&DATABASE=core_nt&QUERY=${encodeURIComponent(`>${label(name)}\n${seq}`)}`;
+
+  /** What is needed to compare a sample with others: uncertain bases become N, so that reading errors do not count as a difference. */
+  const compared = (r) => ({ seq: [...r.seq].map((b, i) => (r.qual && r.qual[i] < LIMITS.unsure ? 'N' : b)).join(''), start: r.place });
+
+  return { LIMITS, readAb1, readText, trim, primers, translate, protein, identify, human, pairNames, join, prepare, compared, label, fasta, blastLink };
+})();
+</script>
+<script>
+'use strict';
+// How much samples of the same gene differ, and the tree that follows from it. No screen, no network.
+globalThis.Tree = (() => {
+  const SHARED = 100; // fewer shared bases say too little
+
+  const sure = (x) => x === 'A' || x === 'C' || x === 'G' || x === 'T';
+  const codes = (seq) => Uint8Array.from(seq, (x) => 'ACGT'.indexOf(x) + 1); // 0 for an uncertain base
+
+  /** Two sequences next to each other, gaps at the ends for free. Gives the pairs of places, without the gaps. */
+  function align(a, b) {
+    const w = b.length + 1, back = new Uint8Array((a.length + 1) * w), x = codes(a), y = codes(b), OPEN = 5, LONGER = 1;
+    let prev = new Int32Array(w), row = new Int32Array(w), best = -Infinity, bi = 0, bj = 0;
+    const up = new Int32Array(w).fill(-1e6); // best score that ends in a gap in b, per column
+    for (let i = 1; i <= a.length; i++) {
+      const p = x[i - 1];
+      let left = -1e6; // the same for a gap in a
+      row[0] = 0;
+      for (let j = 1; j < w; j++) {
+        const q = y[j - 1], d = prev[j - 1] + (p === 0 || q === 0 ? 0 : p === q ? 1 : -1);
+        const newUp = prev[j] - OPEN > up[j] - LONGER, newLeft = row[j - 1] - OPEN > left - LONGER;
+        const u = up[j] = newUp ? prev[j] - OPEN : up[j] - LONGER;
+        const l = left = newLeft ? row[j - 1] - OPEN : left - LONGER;
+        const s = d >= u && d >= l ? d : u >= l ? u : l;
+        row[j] = s;
+        back[i * w + j] = (s === d ? 1 : s === u ? 2 : 3) | (newUp ? 4 : 0) | (newLeft ? 8 : 0);
+        if ((i === a.length || j === b.length) && s > best) { best = s; bi = i; bj = j; }
+      }
+      [prev, row] = [row, prev];
+    }
+    const pairs = [];
+    let gap = 0; // 2 or 3 while walking back through a gap
+    while (bi && bj) {
+      const m = back[bi * w + bj], step = gap || (m & 3);
+      if (step === 1) pairs.push([--bi, --bj]);
+      else if (step === 2) { gap = m & 4 ? 0 : 2; bi--; } else { gap = m & 8 ? 0 : 3; bj--; }
+    }
+    return pairs.reverse();
+  }
+
+  /** Share of different bases in the part that both have; N and other letters for an uncertain base do not count. null when they share too little.
+      start: place of the first base in the reference gene. With it an alignment is only needed when a base near an end is missing or extra. */
+  function difference(a, b) {
+    const count = (pairs) => { const wrong = []; for (const [i, j] of pairs) if (sure(a.seq[i]) && sure(b.seq[j])) wrong.push(a.seq[i] === b.seq[j] ? 0 : 1); return wrong; };
+    const share = (wrong) => wrong.reduce((x, y) => x + y, 0) / wrong.length;
+    const crowd = (wrong, row, most) => { // are there more than `most` differences in a row of bases?
+      let n = 0;
+      return wrong.some((x, i) => (n += x - (wrong[i - row] || 0)) > most);
+    };
+    let wrong = null;
+    if (a.start != null && b.start != null) {
+      const from = Math.max(a.start, b.start), to = Math.min(a.start + a.seq.length, b.start + b.seq.length);
+      wrong = count(Array.from({ length: Math.max(0, to - from) }, (_, p) => [from + p - a.start, from + p - b.start]));
+      if (share(wrong) < 0.1 ? crowd(wrong, 10, 2) : crowd(wrong, 30, 15)) wrong = null; // the bases do not belong together everywhere
+    }
+    wrong ??= count(align(a.seq, b.seq));
+    return wrong.length >= SHARED ? share(wrong) : null;
+  }
+
+  /** Leaves out samples until every pair has a number: [the ones that stay, the ones that are left out]. */
+  function complete(d) {
+    const stay = d.map((_, i) => i), out = [];
+    for (;;) {
+      const gaps = stay.map((i) => stay.filter((j) => i !== j && d[i][j] === null).length), most = Math.max(...gaps);
+      if (!(most > 0)) return [stay, out];
+      out.push(...stay.splice(gaps.lastIndexOf(most), 1));
+    }
+  }
+
+  /** Neighbour joining (Saitou & Nei 1987). Gives the branches of a tree without a root: [[node, node, length]]; samples are 0 to n-1. */
+  function join(matrix) {
+    const d = matrix.map((r) => [...r]), edges = [], n = d.length;
+    let live = d.map((_, i) => i);
+    const branch = (a, b, length) => edges.push([a, b, Math.max(0, length)]); // rounding can make a branch slightly negative
+    while (live.length > 3) {
+      const sum = {}, m = live.length;
+      for (const i of live) sum[i] = live.reduce((s, j) => s + d[i][j], 0);
+      let low = Infinity, a, b;
+      for (let x = 0; x < m; x++) for (let y = x + 1; y < m; y++) {
+        const i = live[x], j = live[y], q = (m - 2) * d[i][j] - sum[i] - sum[j];
+        if (q < low - 1e-12) { low = q; a = i; b = j; }
+      }
+      const node = d.length, toA = d[a][b] / 2 + (sum[a] - sum[b]) / (2 * (m - 2));
+      // A negative length goes to the other branch, so that the two together stay the same.
+      const la = Math.min(d[a][b], Math.max(0, toA));
+      branch(node, a, la);
+      branch(node, b, d[a][b] - la);
+      live = live.filter((i) => i !== a && i !== b);
+      d.push([]);
+      for (const k of live) d[node][k] = d[k][node] = (d[a][k] + d[b][k] - d[a][b]) / 2;
+      d[node][node] = 0;
+      live.push(node);
+    }
+    if (live.length === 3) {
+      const [a, b, c] = live, node = Math.max(n, d.length);
+      branch(node, a, (d[a][b] + d[a][c] - d[b][c]) / 2);
+      branch(node, b, (d[a][b] + d[b][c] - d[a][c]) / 2);
+      branch(node, c, (d[a][c] + d[b][c] - d[a][b]) / 2);
+    } else if (live.length === 2) branch(live[0], live[1], d[live[0]][live[1]]);
+    return edges;
+  }
+
+  /** Puts the root halfway the longest path. Gives {length, kids} or {length, leaf}; smallest groups first. */
+  function root(edges, n) {
+    const next = new Map(), link = (a, b, l) => next.set(a, [...(next.get(a) || []), [b, l]]);
+    for (const [a, b, l] of edges) { link(a, b, l); link(b, a, l); }
+    const far = (from) => { // the sample that is furthest away, with the path to it
+      let best = { at: -1 };
+      const walk = (node, up, at, path) => {
+        if (node < n && node !== from && at > best.at) best = { at, path: [...path, [node, at]] };
+        for (const [k, l] of next.get(node)) if (k !== up) walk(k, node, at + l, [...path, [node, at]]);
+      };
+      walk(from, null, 0, []);
+      return best;
+    };
+    const one = far(0).path.at(-1)[0], { at, path } = far(one), half = at / 2;
+    const k = Math.max(1, path.findIndex(([, x]) => x >= half)), [a, da] = path[k - 1], [b, db] = path[k];
+    const grow = (node, up, length) => {
+      if (node < n) return { length, leaf: node, size: 1 };
+      const kids = next.get(node).filter(([x]) => x !== up).map(([x, l]) => grow(x, node, l)).sort((x, y) => x.size - y.size);
+      return { length, kids, size: kids.reduce((s, x) => s + x.size, 0) };
+    };
+    const kids = [grow(a, b, half - da), grow(b, a, db - half)].sort((x, y) => x.size - y.size);
+    return { length: 0, kids, size: n };
+  }
+
+  const build = (matrix) => root(join(matrix), matrix.length);
+  /** The tree as text for MEGA, FigTree or iTOL. */
+  function newick(tree, names) {
+    const safe = (s) => s.replace(/[\s()[\]{}:;,'"]+/g, '_');
+    const write = (x) => (x.kids ? `(${x.kids.map(write).join(',')})` : safe(names[x.leaf])) + (x === tree ? '' : ':' + x.length.toFixed(6));
+    return write(tree) + ';\n';
+  }
+
+  return { SHARED, align, difference, complete, join, build, newick };
+})();
+</script>
+<script>
+'use strict';
+// An invented run for the example button and the tests. The animals do not exist: their genes are made from the reference
+// protein with random changes. Only file 4 is a published sequence, the human reference. No real sample is in here.
+globalThis.Example = (() => {
+  let seed = 11;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const any = (list) => list[Math.floor(random() * list.length)];
+  const [LCO, HCO] = ['LCO1490', 'HCO2198'].map((n) => Reference.primers.find((p) => p[1] === n)[3]);
+
+  /** 658 bases of a COI barcode that codes for a working protein. */
+  function animal() {
+    const codons = {}, aa = Reference.aminoAcids;
+    for (const a of 'TCAG') for (const b of 'TCAG') for (const c of 'TCAG') (codons[Calc.translate(a + b + c, 0, true)] ??= []).push(a + b + c);
+    const protein = [...Reference.protein.COI.slice(15, 236)].map((x) => {
+      const near = [...aa].filter((y) => y !== x && Reference.blosum62[aa.indexOf(x)][aa.indexOf(y)] > 0);
+      return near.length && random() < 0.25 ? any(near) : x;
+    });
+    return protein.map((x) => any([...codons[x], ...codons[x].filter((c) => /[AT]$/.test(c))])).join('').slice(2, 660);
+  }
+
+  /** Four dye channels: even peaks that get wider and lower towards the end, some noise and a dye blob at the start. */
+  function traces(seq, second = '') {
+    const out = [...'GATC'].map(() => new Float64Array(500 + seq.length * 13).map(() => random() * 12));
+    const peak = (y, at, h, w) => { for (let x = Math.max(0, Math.floor(at - 5 * w)); x < Math.min(y.length, at + 5 * w); x++) y[x] += h * Math.exp(-0.5 * ((x - at) / w) ** 2); };
+    [...seq].forEach((b, i) => {
+      const at = 200 + i * 13 + random() * 2, h = (600 + random() * 800) * (1 - i / 1500), w = 3.2 + Math.max(0, i - 520) / 70;
+      peak(out['GATC'.indexOf(b)], at, h, w);
+      if (second[i]) peak(out['GATC'.indexOf(second[i])], at, h * 0.65, w);
+    });
+    peak(out[3], 260, 15000, 20);
+    return out.map((y) => Int16Array.from(y));
+  }
+
+  function ab1(channels, well) {
+    const text = (s) => new TextEncoder().encode(s), tags = new Map(), set = (name, num, type, esize, n, data) => tags.set(name + num, { name, num, type, esize, n, data });
+    channels.forEach((y, i) => {
+      const dv = new DataView(new ArrayBuffer(2 * y.length));
+      y.forEach((v, k) => dv.setInt16(2 * k, v));
+      set('DATA', 9 + i, 4, 2, y.length, new Uint8Array(dv.buffer));
+    });
+    set('FWO_', 1, 2, 1, 4, text('GATC'));
+    set('TUBE', 1, 18, 1, well.length + 1, new Uint8Array([well.length, ...text(well)]));
+    const head = new Uint8Array(128);
+    head.set(text('ABIF\0etdir'));
+    const bytes = Sanger.writeAbif(head, tags), file = Sanger.open(bytes);
+    try { return Sanger.save(file, Sanger.basecall(file.traces, file.order)); } catch { return bytes; } // a failed reaction has no bases
+  }
+
+  function run(word = 'example') {
+    seed = 11;
+    const beetle = animal(), fly = animal(), moth = animal(), mite = animal(), end = Sanger.revcomp(HCO);
+    const copy = moth.slice(0, 160) + 'TAA' + moth.slice(163, 330) + moth.slice(331, 451) + 'TAG' + moth.slice(454); // two stop codons and a lost base
+    const person = Reference.human.COI.slice(...Reference.barcode);
+    const noise = [1, 2, 3, 4].map(() => Int16Array.from({ length: 6000 }, () => random() * 60));
+    // The same species as beetle, with another letter in the third place of some codons, so the protein stays the same.
+    const cousin = () => [...beetle].map((b, i) => (i % 3 === 0 && random() < 0.06 ? { C: 'T', T: 'C' }[b] || b : b)).join('');
+    return [
+      ['1_LCO1490', traces(beetle + end), 'A1'],
+      ['1_HCO2198', traces(Sanger.revcomp(LCO + beetle)), 'A2'],
+      ['2_LCO1490', traces(copy + end), 'B1'],
+      ['3_LCO1490', traces(fly + end, mite + end), 'C1'],
+      ['4_LCO1490', traces(person + end), 'D1'],
+      ['5_LCO1490', noise, 'E1'],
+      ['6_LCO1490', traces(cousin() + end), 'F1'],
+      ['7_LCO1490', traces(moth + end), 'G1'], // the working gene of number 2
+    ].map(([name, y, well]) => ({ name: `${word}-${name}.ab1`, bytes: ab1(y, well) }));
+  }
+  return { random, animal, traces, ab1, run, LCO, HCO };
+})();
+</script>
+<script>
+'use strict';
+globalThis.TEXT = {
+  nl: {
+    app: 'Soortzoeker', choose: 'Bestanden openen', startTitle: 'Van Sanger-read naar soort',
+    startText: 'Sleep .ab1-bestanden in dit venster. Je krijgt per monster een schone sequentie, met alles wat je moet nakijken voordat je BOLD of BLAST laat zoeken.',
+    example: 'Open het voorbeeld', privacy: 'Je bestanden blijven op je computer. Er gaat pas iets weg als je zelf een zoeksite opent.',
+    pasteLabel: 'Of plak een sequentie', pasteUse: 'Controleer deze sequentie', pasteHint: '>monster-1\nACTTTATATTTTATTTTTGGAGCATGAGC', pasted: 'geplakt',
+    busy: 'Bestand {i} van {n} wordt gelezen.', count: '{ok} klaar, {look} nakijken, {stop} onbruikbaar', nothing: 'Er zat geen nieuw bestand bij.',
+    allFasta: 'FASTA van alle bruikbare ({n})', csv: 'Overzicht voor Excel', drawer: 'Monsters',
+    ok: 'Klaar', look: 'Nakijken', stop: 'Onbruikbaar',
+    head_ok: 'Klaar om te zoeken', head_look: 'Kijk eerst na wat hieronder is gemarkeerd', head_stop: 'Hier is geen soort mee te bepalen',
+    bases: '{n} basen', gene_COI: 'COI', gene_CYTB: 'cytochroom b', gene_RBCL: 'rbcL', gene_MATK: 'matK', gene_ITS: 'ITS', gene_12S: '12S', gene_16S: '16S', gene_none: 'gen onbekend',
+    covered: '{n} van de 658 posities van de COI-barcode', stripLabel: 'Barcode van {n} basen: elke streep is een base',
+    note_short: 'Er blijven {n} bruikbare basen over. Onder de {min} kan BOLD niet vergelijken. Herhaal de sequentiereactie.',
+    note_shortish: '{n} basen is kort. BOLD raadt {min} of meer aan.',
+    note_partial: '{n} basen is een deel van de COI-barcode. Voor een volledige vergelijking zijn er {min} of meer nodig.',
+    note_length: '{n} basen is lang genoeg.',
+    note_outside: 'Dit stuk COI ligt grotendeels buiten het barcodegebied. BOLD heeft daar minder sequenties van.',
+    note_quality: '{low} onzekere basen (kwaliteit onder 20), waarvan {unread} als N in de sequentie staan. Naar schatting {error} fouten in totaal.',
+    note_noQuality: 'Dit bestand bevat geen kwaliteitswaarden. Leesfouten zijn dus niet te herkennen. Aantal N: {unread}.',
+    note_pair: 'Forward en reverse overlappen {overlap} basen en verschillen op {conflicts} plaatsen. Daar is de betrouwbaarste base gekozen.',
+    note_noPair: 'Forward en reverse zijn niet samen te voegen. Alleen {name} is gebruikt.',
+    note_mixed: '{peaks} van de {of} basen hebben een duidelijke tweede piek.',
+    note_mixedMore: 'Dat kan een mengsel van twee soorten zijn, een besmetting of een kopie van het gen in de celkern.',
+    note_open: 'Het leesraam loopt door, zoals bij een werkend gen.',
+    note_stops: 'Stopcodon op positie {at}. Een werkend gen heeft dat hier niet.',
+    note_shift: 'Rond positie {at} verspringt het leesraam: er ontbreekt een base of er staat er een te veel.',
+    note_numt: 'Kijk die plek na in de trace. Is de trace daar goed, dan is dit waarschijnlijk een pseudogen (numt) en geen geschikte barcode.',
+    note_human: '{pct}% gelijk aan menselijk DNA. Dit is waarschijnlijk van een mens, bijvoorbeeld van wie het monster heeft aangeraakt. Zet het niet zonder toestemming op een zoeksite.',
+    note_notHuman: 'Geen menselijk DNA: {pct}% gelijk aan de menselijke referentie.',
+    note_unknown: 'Het gen is niet herkend. BLAST doorzoekt alle genen; BOLD niet.',
+    turned: 'Omgedraaid, zodat de sequentie de richting van het gen volgt.', cut: 'Primer {names} weggeknipt.', cutLike: 'Primer weggeknipt; de plek past bij {names}.', recalled: 'De basen zijn opnieuw uit de trace gelezen, omdat de sequencer er geen gaf. De kwaliteit is geschat.',
+    searchTitle: 'Soort zoeken', saveFasta: 'FASTA opslaan', copy: 'Sequentie kopiëren', copied: 'De sequentie is gekopieerd.', copyFail: 'Kopiëren lukte niet. Gebruik FASTA opslaan.',
+    bold: 'BOLD openen', blast: 'BLAST openen',
+    lib_COI: 'Kies bij BOLD de bibliotheek ANIMAL en upload de FASTA.', lib_RBCL: 'Kies bij BOLD de bibliotheek PLANT en upload de FASTA. Met rbcL alleen kom je vaak niet verder dan het geslacht.', lib_MATK: 'Kies bij BOLD de bibliotheek PLANT en upload de FASTA.',
+    lib_ITS: 'Kies bij BOLD de bibliotheek FUNGI voor een schimmel of PLANT voor een plant, en upload de FASTA.', lib_12S: 'BLAST past hier het best: BOLD heeft vooral COI van dieren.', lib_none: 'Gebruik BLAST: BOLD heeft per bibliotheek maar een paar genen.',
+    blastText: 'BLAST opent met de sequentie in de link. Staat het zoekvak leeg, plak hem dan: hij is ook gekopieerd.',
+    readsTitle: 'Gebruikte reads', together: 'Combineren met', alone: 'geen andere read', kept: '{name}: basen {a} tot {b} van {n} gebruikt', noneKept: '{name}: niets bruikbaar',
+    qualityLabel: 'Kwaliteit per base van {name}; het gebruikte deel is gekleurd', seqTitle: 'Sequentie', seqKey: 'Kleine letter: onzekere base. Gemarkeerd: stopcodon of verspringend leesraam.',
+    toTree: 'Boom bekijken', treesTitle: 'Hoeveel de monsters verschillen', treesText: 'Hoe korter de weg over de takken, hoe meer twee monsters op elkaar lijken. De boom gaat over één gen en laat gelijkenis zien. Dat is geen bewijs dat monsters van dezelfde soort zijn.',
+    comparing: 'Monsters vergelijken: {i} van {n}.', samples: '{n} monsters', percent: '{n}%', chosen: 'gekozen', treeAgainst: 'Verschil met {name}. Klik op een ander monster om daarmee te vergelijken.', treeLabel: 'Boom van {n} monsters. De verschillen staan achter de namen.',
+    treeScale: '{n}% andere basen', treeTable: 'Tabel met alle verschillen', treeFile: 'Boom voor MEGA of FigTree', treeCorner: 'Verschil in %', treeOut: 'Niet in de boom, omdat het minder dan {min} basen deelt met een ander monster: {names}.', treeStrange: 'Niet vergeleken, omdat het gen onbekend is: {names}.',
+    err_notabif: 'Dit is geen .ab1-bestand.', err_truncated: 'Het bestand is niet compleet. Kopieer het opnieuw van de sequencer.', err_notrace: 'Er staat geen trace in het bestand.', err_unreadable: 'Er zijn geen basen te lezen. De sequentiereactie is waarschijnlijk mislukt.', err_nodna: 'Hier staat geen DNA-sequentie in.', err_unknown: 'Dit bestand kan niet worden gelezen.',
+    csvHead: ['Monster', 'Oordeel', 'Gen', 'Basen', 'Posities in COI-barcode', 'Onzekere basen', 'N', 'Nakijken', 'Reads', 'Sequentie'], csvFile: 'soortzoeker.csv', fastaFile: 'soortzoeker.fasta',
+    limits: ['Het programma zoekt zelf geen soort. Dat doen BOLD en BLAST, met hun eigen database.', 'Een overeenkomst van 97% geldt vaak als dezelfde soort, maar dat is een benadering. Let ook op het verschil met de tweede soort in de lijst en op hoeveel van je sequentie is vergeleken.', 'Niet elke pseudogen heeft een stopcodon of een verspringend leesraam. Zonder waarschuwing kan het er dus nog steeds een zijn.', 'COI, cytochroom b, rbcL en matK worden herkend aan het eiwit. ITS alleen als het stuk 5.8S erin zit. 12S en 16S worden vergeleken met de mens, dus van ongewervelde dieren worden ze vaak niet herkend.', 'De boom is gemaakt met neighbour joining. Het verschil is het deel van de gedeelde basen dat anders is, zonder correctie en zonder gaten mee te tellen. De wortel ligt halverwege de langste weg en er is niet berekend hoe zeker elke tak is (bootstrap).', 'De uiteinden zijn weggeknipt met Mott-trimming (foutkans 2%). Basen met een kwaliteit onder 10 worden N.', 'Bedoeld voor studie en oefening. Zaakonderzoek vraagt om gevalideerde software.'],
+    sourcesTitle: 'Bronnen',
+  },
+  en: {
+    app: 'Species finder', choose: 'Open files', startTitle: 'From Sanger read to species',
+    startText: 'Drag .ab1 files into this window. For each specimen you get a clean sequence, with everything to look at before you let BOLD or BLAST search.',
+    example: 'Open the example', privacy: 'Your files stay on your computer. Nothing leaves until you open a search site yourself.',
+    pasteLabel: 'Or paste a sequence', pasteUse: 'Check this sequence', pasteHint: '>specimen-1\nACTTTATATTTTATTTTTGGAGCATGAGC', pasted: 'pasted',
+    busy: 'Reading file {i} of {n}.', count: '{ok} ready, {look} to check, {stop} unusable', nothing: 'There was no new file.',
+    allFasta: 'FASTA of all usable ({n})', csv: 'Overview for Excel', drawer: 'Specimens',
+    ok: 'Ready', look: 'Check', stop: 'Unusable',
+    head_ok: 'Ready to search', head_look: 'First look at what is marked below', head_stop: 'This cannot identify a species',
+    bases: '{n} bases', gene_COI: 'COI', gene_CYTB: 'cytochrome b', gene_RBCL: 'rbcL', gene_MATK: 'matK', gene_ITS: 'ITS', gene_12S: '12S', gene_16S: '16S', gene_none: 'gene unknown',
+    covered: '{n} of the 658 positions of the COI barcode', stripLabel: 'Barcode of {n} bases: each stripe is one base',
+    note_short: '{n} usable bases are left. Below {min}, BOLD cannot compare. Repeat the sequencing reaction.',
+    note_shortish: '{n} bases is short. BOLD advises {min} or more.',
+    note_partial: '{n} bases is part of the COI barcode. A full comparison needs {min} or more.',
+    note_length: '{n} bases is long enough.',
+    note_outside: 'This part of COI lies mostly outside the barcode region. BOLD has fewer sequences of it.',
+    note_quality: '{low} uncertain bases (quality below 20), of which {unread} are written as N. An estimated {error} errors in total.',
+    note_noQuality: 'This file has no quality values, so reading errors cannot be recognised. Number of N: {unread}.',
+    note_pair: 'Forward and reverse overlap by {overlap} bases and differ at {conflicts} places. The most reliable base was chosen there.',
+    note_noPair: 'Forward and reverse could not be merged. Only {name} is used.',
+    note_mixed: '{peaks} of the {of} bases have a clear second peak.',
+    note_mixedMore: 'This can be a mixture of two species, contamination or a copy of the gene in the cell nucleus.',
+    note_open: 'The reading frame stays open, as in a working gene.',
+    note_stops: 'Stop codon at position {at}. A working gene does not have one here.',
+    note_shift: 'The reading frame shifts around position {at}: a base is missing or there is one too many.',
+    note_numt: 'Look at that place in the trace. If the trace is good there, this is probably a pseudogene (numt) and not a suitable barcode.',
+    note_human: '{pct}% equal to human DNA. This is probably from a person, for example someone who touched the specimen. Do not put it on a search site without permission.',
+    note_notHuman: 'Not human DNA: {pct}% equal to the human reference.',
+    note_unknown: 'The gene was not recognised. BLAST searches all genes; BOLD does not.',
+    turned: 'Turned round, so that the sequence follows the direction of the gene.', cut: 'Primer {names} cut off.', cutLike: 'Primer cut off; the place fits {names}.', recalled: 'The bases were read from the trace again, because the sequencer gave none. The quality is an estimate.',
+    searchTitle: 'Search for the species', saveFasta: 'Save FASTA', copy: 'Copy sequence', copied: 'The sequence is copied.', copyFail: 'Copying failed. Use Save FASTA.',
+    bold: 'Open BOLD', blast: 'Open BLAST',
+    lib_COI: 'In BOLD, choose the ANIMAL library and upload the FASTA.', lib_RBCL: 'In BOLD, choose the PLANT library and upload the FASTA. With rbcL alone you often get no further than the genus.', lib_MATK: 'In BOLD, choose the PLANT library and upload the FASTA.',
+    lib_ITS: 'In BOLD, choose the FUNGI library for a fungus or PLANT for a plant, and upload the FASTA.', lib_12S: 'BLAST fits best here: BOLD mostly has COI for animals.', lib_none: 'Use BLAST: each BOLD library has only a few genes.',
+    blastText: 'BLAST opens with the sequence in the link. If the search box is empty, paste it: it is copied as well.',
+    readsTitle: 'Reads used', together: 'Combine with', alone: 'no other read', kept: '{name}: bases {a} to {b} of {n} used', noneKept: '{name}: nothing usable',
+    qualityLabel: 'Quality per base of {name}; the part that is used is coloured', seqTitle: 'Sequence', seqKey: 'Lowercase: uncertain base. Marked: stop codon or shifted reading frame.',
+    toTree: 'Go to the tree', treesTitle: 'How much the specimens differ', treesText: 'The shorter the way along the branches, the more two specimens are alike. The tree is about one gene and shows similarity. It does not prove that specimens belong to the same species.',
+    comparing: 'Comparing specimens: {i} of {n}.', samples: '{n} specimens', percent: '{n}%', chosen: 'chosen', treeAgainst: 'Difference from {name}. Click another specimen to compare with that one.', treeLabel: 'Tree of {n} specimens. The differences are behind the names.',
+    treeScale: '{n}% different bases', treeTable: 'Table of all differences', treeFile: 'Tree for MEGA or FigTree', treeCorner: 'Difference in %', treeOut: 'Not in the tree, because it shares fewer than {min} bases with another specimen: {names}.', treeStrange: 'Not compared, because the gene is unknown: {names}.',
+    err_notabif: 'This is not an .ab1 file.', err_truncated: 'The file is not complete. Copy it from the sequencer again.', err_notrace: 'The file contains no trace.', err_unreadable: 'No bases can be read. The sequencing reaction probably failed.', err_nodna: 'This does not contain a DNA sequence.', err_unknown: 'This file cannot be read.',
+    csvHead: ['Specimen', 'Verdict', 'Gene', 'Bases', 'Positions in COI barcode', 'Uncertain bases', 'N', 'To check', 'Reads', 'Sequence'], csvFile: 'species-finder.csv', fastaFile: 'species-finder.fasta',
+    limits: ['The program does not find the species itself. BOLD and BLAST do that, with their own database.', 'A match of 97% often counts as the same species, but that is an approximation. Also look at the distance to the second species in the list and at how much of your sequence was compared.', 'Not every pseudogene has a stop codon or a shifted reading frame. Without a warning it can still be one.', 'COI, cytochrome b, rbcL and matK are recognised by their protein. ITS only if the 5.8S part is in it. 12S and 16S are compared with human, so those of invertebrates are often not recognised.', 'The tree is made with neighbour joining. The difference is the part of the shared bases that is not the same, without correction and without counting gaps. The root lies halfway the longest path, and the certainty of each branch is not calculated (bootstrap).', 'The ends are cut with Mott trimming (error chance 2%). Bases with a quality below 10 become N.', 'Meant for study and practice. Casework needs validated software.'],
+    sourcesTitle: 'Sources',
+  },
+};
+// [title, address], shown in the help window; the same in both languages.
+globalThis.SOURCES = [
+  ['BOLD Identification Engine', 'https://id.boldsystems.org/'],
+  ['BOLD, FAQ: 180 bp or longer', 'https://boldsystems.org/resource-hub/faq/'],
+  ['Staats et al. 2016: primers, 97%', 'https://doi.org/10.1007/s00216-016-9595-8'],
+  ['Song et al. 2008: numts', 'https://doi.org/10.1073/pnas.0803076105'],
+  ['Schoch et al. 2012: ITS', 'https://doi.org/10.1073/pnas.1117018109'],
+  ['MEBarcoding 2020: rbcL, matK, ITS2 primers', 'https://doi.org/10.1038/s41598-020-64919-z'],
+  ['Saitou & Nei 1987: neighbour joining', 'https://doi.org/10.1093/oxfordjournals.molbev.a040454'],
+  ['Srivathsan & Meier 2012: differences without correction', 'https://doi.org/10.1111/j.1096-0031.2011.00370.x'],
+  ['UNITE: ITS primers', 'https://unite.ut.ee/primers.php'],
+];
+</script>
+<script>
+'use strict';
+// The screen. kit.js supplies $, el, t, num, download, readText, onFiles, seal, recall and remember.
+const DYE = { A: '#1d8a4e', C: '#2361c4', G: '#17131f', T: '#d6322d', N: '#d5d5df' };
+let specimens = []; // {names, reads, result} or {names, error}
+let current = null, message = () => '';
+
+const say = (key, vars) => { message = () => t(key, vars); $('status').textContent = message(); };
+const title = (s) => s.names.map(Calc.label).reduce((a, b) => { // the part that a forward and a reverse name share
+  const [x, y] = [a, b].map((n) => n.split(/(?=[_.-])/)), same = x.filter((p, i) => p === y[i]).join('').replace(/^[_.-]+|[_.-]+$/g, '');
+  return same || a;
+});
+const usable = () => specimens.filter((s) => s.result && s.result.verdict !== 'stop');
+const verdict = (s) => s.result?.verdict || 'stop';
+const geneOf = (s) => t('gene_' + (s.result.gene || 'none'));
+
+// ---------- files ----------
+
+let queue = Promise.resolve();
+const add = (files) => (queue = queue.then(() => load(files)).catch((e) => { console.error(e); say('err_unknown'); }));
+/** files: [{name, read}], where read gives a list of reads. Names that belong together become one specimen. */
+async function load(files) {
+  const known = new Set(specimens.flatMap((s) => s.names)), reads = [], broken = [];
+  for (const [i, f] of files.entries()) {
+    say('busy', { i: i + 1, n: files.length });
+    await new Promise((r) => setTimeout(r)); // let the page repaint between files
+    try { reads.push(...(await f.read()).filter((r) => !known.has(r.name))); } catch (e) {
+      if (!e.code) console.error(e);
+      if (!known.has(f.name)) broken.push({ names: [f.name], error: `err_${e.code}` in TEXT.en ? `err_${e.code}` : 'err_unknown' });
+    }
+  }
+  if (!reads.length && !broken.length) return say('nothing');
+  // A new read can be the other half of a single read that is already open.
+  const single = specimens.filter((s) => s.reads?.length === 1), pool = [...single.map((s) => s.reads[0]), ...reads];
+  const pairs = Calc.pairNames(pool.map((r) => r.name)), taken = new Set(pairs.flat());
+  const fresh = pairs.map(([a, b]) => [pool[a], pool[b]]).concat(reads.filter((r) => !taken.has(pool.indexOf(r))).map((r) => [r]));
+  specimens = specimens.filter((s) => !(s.reads?.length === 1 && taken.has(pool.indexOf(s.reads[0]))));
+  for (const [i, list] of fresh.entries()) {
+    say('busy', { i: i + 1, n: fresh.length });
+    await new Promise((r) => setTimeout(r));
+    specimens.push(make(list));
+  }
+  specimens.push(...broken);
+  sort();
+  message = () => '';
+  if (!specimens.includes(current)) current = specimens.length === 1 ? specimens[0] : null;
+  render();
+}
+const make = (reads) => ({ names: reads.map((r) => r.name), reads, result: Calc.prepare(reads) });
+const sort = () => specimens.sort((a, b) => a.names[0].localeCompare(b.names[0], undefined, { numeric: true }));
+const isAb1 = (bytes) => String.fromCharCode(...bytes.subarray(0, 4)) === 'ABIF';
+const fromDisk = (f) => ({ name: f.name, read: async () => {
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  return isAb1(bytes) || /\.abi?1?$/i.test(f.name) ? [Calc.readAb1(f.name, bytes)] : Calc.readText(f.name, await readText(f));
+} });
+function paste(text) {
+  if (!text.trim()) return;
+  seal();
+  add([{ name: t('pasted'), read: async () => Calc.readText(t('pasted'), text) }]);
+}
+
+// ---------- pairs made by hand ----------
+
+function combine(s, mate) {
+  const [own, ...others] = s.reads;
+  specimens = specimens.filter((x) => x !== s && x !== mate);
+  specimens.push(...others.map((r) => make([r])));
+  current = make(mate ? [own, mate.reads[0]] : [own]);
+  specimens.push(current);
+  sort();
+  render();
+  $('drawer').querySelector('select')?.focus();
+}
+
+// ---------- drawing ----------
+
+function sharp(cv) {
+  const w = cv.clientWidth, h = cv.clientHeight, dpr = devicePixelRatio || 1, ctx = cv.getContext('2d');
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  ctx.scale(dpr, dpr);
+  return { ctx, w, h };
+}
+/** The DNA barcode: one stripe per base. COI sequences keep their place in the barcode, so rows can be compared. */
+function barcode(cv, seq, offset = 0, span = Math.max(seq.length, 658)) {
+  const { ctx, w, h } = sharp(cv), k = w / span;
+  ctx.fillStyle = '#ececf2';
+  ctx.fillRect(0, h / 2 - 0.5, w, 1); // the empty part of the label
+  for (let i = 0; i < seq.length; i++) {
+    const x = (i + offset) * k;
+    ctx.fillStyle = DYE[seq[i]] || DYE.N;
+    ctx.fillRect(x, 0, k + 0.3, h);
+  }
+}
+const place = (s) => { // stays inside the label, also when a bit of the gene next to the barcode was read
+  const { result: r } = s, start = Math.max(0, r.gene === 'COI' ? r.offset : 0);
+  return [start, Math.max(658, start + r.seq.length)];
+};
+function quality(cv, read, [a, b]) {
+  const { ctx, w, h } = sharp(cv), n = read.seq.length, k = w / n, css = getComputedStyle(cv), top = 60;
+  const ink = (name) => { cv.style.color = `var(${name})`; return css.color; }; // a canvas does not understand light-dark()
+  const used = ink('--plum'), cut = ink('--edge'), text = ink('--ink'), back = ink('--label');
+  read.qual.forEach((q, i) => {
+    ctx.fillStyle = i >= a && i < b ? used : cut;
+    const y = (Math.min(q, top) / top) * h;
+    ctx.fillRect(i * k, h - y, Math.max(k, 0.6), y);
+  });
+  ctx.fillStyle = text;
+  ctx.fillRect(0, h - (Calc.LIMITS.unsure / top) * h, w, 1);
+  ctx.font = `13px ${css.fontFamily}`;
+  ctx.textBaseline = 'bottom';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = back;
+  ctx.strokeText('20', 2, h - (Calc.LIMITS.unsure / top) * h - 1);
+  ctx.fillText('20', 2, h - (Calc.LIMITS.unsure / top) * h - 1);
+}
+
+// ---------- page ----------
+
+function render() { // called at the start and after a change of language
+  $('start').hidden = specimens.length > 0;
+  $('work').hidden = !specimens.length;
+  $('clear').disabled = !specimens.length;
+  $('status').textContent = message();
+  $('pasteBox').placeholder = t('pasteHint');
+  $('sources').replaceChildren(...SOURCES.map(([name, href]) => el('li', {}, el('a', { href, target: '_blank', rel: 'noreferrer' }, name))));
+  $('drawer').setAttribute('aria-label', t('drawer'));
+  if (specimens.length) {
+    const count = (v) => specimens.filter((s) => verdict(s) === v).length;
+    $('count').textContent = t('count', { ok: count('ok'), look: count('look'), stop: count('stop') });
+    $('allFasta').textContent = t('allFasta', { n: usable().length });
+    $('allFasta').disabled = !usable().length;
+    $('drawer').replaceChildren(...specimens.map(row));
+  }
+  draw();
+  compare();
+}
+function draw() {
+  if (!specimens.length) return barcode($('hero'), hero, 0, hero.length);
+  drawTrees();
+  [...$('drawer').children].forEach((li, i) => {
+    const s = specimens[i];
+    if (s.result) barcode(li.querySelector('.pull canvas'), s.result.seq, ...place(s));
+    li.querySelectorAll('.quality').forEach((cv) => { const k = Number(cv.dataset.read); quality(cv, s.reads[k], s.result.spans[k]); });
+  });
+}
+
+function row(s) {
+  const open = s === current, v = verdict(s), r = s.result;
+  const strip = el('canvas', { ariaLabel: r ? t('stripLabel', { n: num(r.seq.length) }) : '' });
+  strip.setAttribute('role', 'img');
+  const button = el('button', { type: 'button', className: 'pull', onclick: () => {
+    current = open ? null : s;
+    render();
+    const li = $('drawer').children[specimens.indexOf(s)];
+    li.querySelector('.pull').focus({ preventScroll: true });
+    if (!open) li.scrollIntoView({ block: 'nearest' });
+  } }, el('span', {}, el('b', {}, title(s)), el('small', {}, r ? `${geneOf(s)}, ${t('bases', { n: num(r.seq.length) })}` : t(s.error))), r ? strip : el('span'), el('span', { className: `mark ${v}` }, t(v)));
+  button.setAttribute('aria-expanded', open);
+  return el('li', {}, button, ...(open ? [sheet(s)] : []));
+}
+
+function noteText({ key, level, vars }) {
+  const shown = Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, typeof v === 'number' ? num(v, 1) : v]));
+  const more = level === 'look' && key === 'mixed' ? ' ' + t('note_mixedMore') : '';
+  return t('note_' + key, shown) + more;
+}
+function sheet(s) {
+  if (!s.result) return el('div', { className: 'sheet' }, el('p', { className: 'wide' }, t(s.error)));
+  const { result: r } = s, rank = { stop: 0, look: 1, ok: 2 };
+  const notes = [...r.notes].sort((a, b) => rank[a.level] - rank[b.level]).map((x) => el('li', { className: x.level }, el('span', {}, noteText(x))));
+  const last = r.notes.some((x) => /^(stops|shift)$/.test(x.key)) && notes[r.notes.filter((x) => x.level !== 'ok').length - 1];
+  if (last) notes.splice(notes.indexOf(last) + 1, 0, el('li', { className: 'look' }, el('span', {}, t('note_numt'))));
+  const named = r.primers.every((p) => s.names.some((n) => n.toLowerCase().includes(p.toLowerCase())));
+  const done = [r.covered ? t('covered', { n: num(r.covered) }) + '.' : '', r.primers.length ? t(named ? 'cut' : 'cutLike', { names: r.primers.join(', ') }) : '', r.reverse ? t('turned') : '',
+    s.reads.some((x) => x.source === 'trace') ? t('recalled') : ''].filter(Boolean);
+
+  const parts = [el('section', {}, el('h2', { className: r.verdict }, t('head_' + r.verdict)), el('ul', { className: 'notes' }, ...notes), el('p', { className: 'dim' }, done.join(' ')))];
+  if (r.verdict !== 'stop') {
+    const name = title(s), lib = r.gene === '16S' || r.gene === 'CYTB' ? 'lib_12S' : 'lib_' + (r.gene || 'none');
+    const copy = async (quiet) => { try { await navigator.clipboard.writeText(Calc.fasta(name, r.seq)); if (!quiet) say('copied'); } catch { say('copyFail'); } };
+    parts.push(el('section', { className: 'search' }, el('h3', {}, t('searchTitle')),
+      el('div', { className: 'row' }, el('button', { type: 'button', className: 'act', onclick: () => download(Calc.label(name) + '.fasta', Calc.fasta(name, r.seq), 'text/plain') }, t('saveFasta')),
+        el('button', { type: 'button', onclick: () => copy() }, t('copy'))),
+      el('p', {}, t(lib)), el('a', { href: 'https://id.boldsystems.org/', target: '_blank', rel: 'noreferrer' }, t('bold')),
+      el('p', {}, t('blastText')), el('a', { href: Calc.blastLink(name, r.seq), target: '_blank', rel: 'noreferrer', onclick: () => { copy(true); } }, t('blast'))));
+  }
+  const reads = el('section', { className: 'wide' }, el('h3', {}, t('readsTitle')));
+  s.reads.forEach((read, k) => {
+    const [a, b] = r.spans[k];
+    reads.append(el('p', { className: 'dim' }, b > a ? t('kept', { name: read.name, a: num(a + 1), b: num(b), n: num(read.seq.length) }) : t('noneKept', { name: read.name })));
+    if (read.qual) {
+      const cv = el('canvas', { className: 'quality', ariaLabel: t('qualityLabel', { name: read.name }) });
+      cv.dataset.read = k;
+      cv.setAttribute('role', 'img');
+      reads.append(cv);
+    }
+  });
+  const mates = specimens.filter((x) => x !== s && x.reads?.length === 1);
+  if (mates.length || s.reads.length > 1) {
+    const pick = el('select', { onchange: () => combine(s, mates[Number(pick.value)]) }, el('option', { value: -1 }, t('alone')),
+      ...(s.reads.length > 1 ? [el('option', { value: -2, selected: true }, s.names[1])] : []), ...mates.map((m, i) => el('option', { value: i }, m.names[0])));
+    reads.append(el('label', { className: 'row' }, t('together'), pick));
+  }
+  parts.push(reads);
+  if (r.seq.length) {
+    const near = new Set(r.marks.flatMap((m) => [m, m + 1, m + 2])), out = [];
+    [...r.seq].forEach((b, i) => {
+      if (i && i % 10 === 0) out.push(' ');
+      const low = r.qual && r.qual[i] < Calc.LIMITS.unsure, letter = low ? b.toLowerCase() : b;
+      out.push(near.has(i) ? el('mark', {}, letter) : low ? el('span', { className: 'low' }, letter) : letter);
+    });
+    parts.push(el('section', { className: 'wide' }, el('h3', {}, t('seqTitle')), el('p', { className: 'seq' }, ...out), el('p', { className: 'dim' }, t('seqKey'))));
+  }
+  return el('div', { className: 'sheet' }, ...parts);
+}
+
+// ---------- trees: how much the samples differ, per gene ----------
+
+const known = new WeakMap(); // result of a sample > result of another sample > their difference
+let trees = [], round = 0; // {gene, list, all, stay, out, tree, chosen}; the round stops a calculation that is out of date
+async function compare() {
+  const own = ++round, genes = new Map();
+  for (const s of usable()) if (s.result.gene) genes.set(s.result.gene, [...(genes.get(s.result.gene) || []), s]);
+  const groups = [...genes].filter(([, list]) => list.length > 1), total = groups.reduce((n, [, list]) => n + list.length * (list.length - 1) / 2, 0), made = [];
+  $('toTree').hidden = !groups.length;
+  let done = 0, pause = Date.now() + 60;
+  for (const [gene, list] of groups) {
+    const all = list.map(() => Array(list.length).fill(0)), parts = list.map((s) => Calc.compared(s.result));
+    for (let i = 0; i < list.length; i++) for (let j = 0; j < i; j++) {
+      const [a, b] = [list[i].result, list[j].result], seen = known.get(a)?.get(b) ?? known.get(b)?.get(a);
+      if (seen === undefined) {
+        if (!known.has(a)) known.set(a, new Map());
+        known.get(a).set(b, Tree.difference(parts[i], parts[j]) ?? -1); // -1: too little in common
+      }
+      const d = seen ?? known.get(a).get(b);
+      all[i][j] = all[j][i] = d < 0 ? null : d;
+      done++;
+      if (Date.now() > pause) {
+        $('trees').replaceChildren(el('p', { className: 'dim' }, t('comparing', { i: num(done), n: num(total) })));
+        await new Promise((r) => setTimeout(r)); // keeps the page usable
+        if (own !== round) return;
+        pause = Date.now() + 60;
+      }
+    }
+    const [stay, out] = Tree.complete(all);
+    const tree = stay.length > 1 ? Tree.build(stay.map((i) => stay.map((j) => all[i][j]))) : null;
+    const before = trees.find((x) => x.gene === gene), kept = stay.findIndex((i) => list[i] === before?.list[before.stay[before.chosen]]);
+    made.push({ gene, list, all, stay, out, tree, chosen: Math.max(0, kept) });
+  }
+  trees = made;
+  showTrees();
+}
+const leaves = (x) => (x.kids ? x.kids.flatMap(leaves) : [x.leaf]);
+function showTrees() {
+  const strange = usable().filter((s) => !s.result.gene).map(title);
+  $('trees').replaceChildren(...(trees.length ? [el('h2', {}, t('treesTitle')), el('p', { className: 'dim' }, t('treesText')), ...trees.map(treeBox),
+    ...(strange.length ? [el('p', { className: 'dim' }, t('treeStrange', { names: strange.join(', ') }))] : [])] : []));
+  drawTrees();
+}
+function treeBox(x) {
+  const name = (i) => title(x.list[x.stay[i]]), out = x.out.map((i) => title(x.list[i]));
+  const box = el('section', { className: 'tree' }, el('h3', {}, `${t('gene_' + x.gene)}, ${t('samples', { n: num(x.stay.length) })}`));
+  if (x.tree) {
+    const pct = (i) => t('percent', { n: num(x.all[x.stay[i]][x.stay[x.chosen]] * 100, 1) });
+    const rows = leaves(x.tree).map((i) => {
+      const s = x.list[x.stay[i]], look = verdict(s) === 'look';
+      const b = el('button', { type: 'button', title: name(i), onclick: () => {
+        x.chosen = i;
+        const next = treeBox(x);
+        box.replaceWith(next);
+        drawTrees();
+        next.querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+      } }, el('span', { className: 'who' }, name(i)), ...(look ? [el('span', { className: 'mark look' }, el('span', { className: 'hush' }, t('look')))] : []), el('span', { className: 'far' }, i === x.chosen ? t('chosen') : pct(i)));
+      b.setAttribute('aria-pressed', i === x.chosen);
+      return el('li', {}, b);
+    });
+    const pic = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    pic.setAttribute('role', 'img');
+    pic.setAttribute('aria-label', t('treeLabel', { n: num(x.stay.length) }));
+    box.append(el('p', {}, t('treeAgainst', { name: name(x.chosen) })), el('div', { className: 'branches' }, pic, el('ol', {}, ...rows)),
+      el('div', { className: 'row' }, el('button', { type: 'button', onclick: () => saveTable(x) }, t('treeTable')), el('button', { type: 'button', onclick: () => download(`${x.gene}.nwk`, Tree.newick(x.tree, x.stay.map((i) => Calc.label(title(x.list[i])))), 'text/plain') }, t('treeFile'))));
+  }
+  if (out.length) box.append(el('p', { className: 'dim' }, t('treeOut', { names: out.join(', '), min: Tree.SHARED })));
+  return box;
+}
+function saveTable(x) {
+  const order = [...(x.tree ? leaves(x.tree).map((i) => x.stay[i]) : []), ...x.out], names = order.map((i) => title(x.list[i]));
+  download(`${x.gene}.csv`, Kit.toCsv([[t('treeCorner'), ...names], ...order.map((i, k) => [names[k], ...order.map((j) => (x.all[i][j] === null ? '' : Math.round(x.all[i][j] * 1e4) / 100))])], lang));
+}
+function drawTrees() {
+  const boxes = [...document.querySelectorAll('#trees .tree')];
+  trees.forEach((x, k) => {
+    const pic = boxes[k]?.querySelector('svg');
+    if (!pic) return;
+    const rows = [...boxes[k].querySelectorAll('li')], h = rows[0].offsetHeight, w = pic.clientWidth, order = leaves(x.tree), high = h * rows.length, foot = 34;
+    const deep = (n) => n.length + Math.max(0, ...(n.kids || []).map(deep)), most = Math.max(deep(x.tree), 0.01), px = (d) => 6 + (d / most) * (w - 26); // at least 1% wide, so that almost equal samples also look that way
+    const add = (tag, attrs, text = '') => { const e = document.createElementNS(pic.namespaceURI, tag); for (const a in attrs) e.setAttribute(a, attrs[a]); e.textContent = text; pic.append(e); };
+    pic.replaceChildren();
+    pic.setAttribute('height', high + foot);
+    let lines = '', leaders = '';
+    const tips = [];
+    const walk = (n, from) => { // gives the height at which the branch arrives
+      const at = from + n.length;
+      let y;
+      if (n.kids) {
+        const ys = n.kids.map((c) => walk(c, at));
+        y = (ys[0] + ys.at(-1)) / 2;
+        lines += `M${px(at)} ${ys[0]}V${ys.at(-1)}`;
+      } else {
+        y = (order.indexOf(n.leaf) + 0.5) * h;
+        leaders += `M${px(at) + 8} ${y}H${w}`;
+        tips.push({ cx: px(at), cy: y, r: n.leaf === x.chosen ? 6 : 3.5, class: n.leaf === x.chosen ? 'tip on' : 'tip' });
+      }
+      lines += `M${px(from)} ${y}H${px(at)}`;
+      return y;
+    };
+    walk(x.tree, 0);
+    add('path', { d: leaders, class: 'leader' });
+    add('path', { d: lines, class: 'line' });
+    tips.forEach((tip) => add('circle', tip));
+    // A scale of 1, 2 or 5 times a power of ten.
+    const room = most * 0.6, ten = 10 ** Math.floor(Math.log10(room)), step = [5, 2, 1].map((f) => f * ten).find((s) => s <= room), a = px(0), b = px(step);
+    add('path', { d: `M${a} ${high + 6}v6H${b}v-6`, class: 'line' });
+    add('text', { x: a, y: high + 28 }, t('treeScale', { n: num(step * 100, 2) }));
+  });
+}
+$('toTree').onclick = () => $('trees').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+
+// ---------- buttons ----------
+
+const hero = Example.animal(); // the barcode of an animal that does not exist
+$('example').onclick = () => { say('busy', { i: 1, n: 8 }); setTimeout(() => add(Example.run(lang === 'nl' ? 'voorbeeld' : 'example').map((f) => ({ name: f.name, read: async () => [Calc.readAb1(f.name, f.bytes)] })))); };
+$('pasteUse').onclick = () => paste($('pasteBox').value);
+$('allFasta').onclick = () => download(t('fastaFile'), usable().map((s) => Calc.fasta(title(s), s.result.seq)).join(''), 'text/plain');
+$('csv').onclick = () => download(t('csvFile'), Kit.toCsv([TEXT[lang].csvHead, ...specimens.map((s) => (s.result
+  ? [title(s), t(verdict(s)), geneOf(s), s.result.seq.length, s.result.covered ?? '', s.result.low ?? '', s.result.unread, s.result.notes.filter((x) => x.level !== 'ok').map(noteText).join(' '), s.names.join(' + '), s.result.seq]
+  : [title(s), t('stop'), '', 0, '', '', '', t(s.error), s.names.join(' + '), '']))], lang));
+addEventListener('paste', (e) => { if (!e.target.closest?.('textarea, input')) paste(e.clipboardData.getData('text')); });
+addEventListener('resize', draw);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+$('theme').addEventListener('change', () => requestAnimationFrame(draw));
+onFiles((list) => add(list.map(fromDisk)));
+start();
+</script>
+</body>
+</html>
