@@ -75,6 +75,25 @@ textarea { width:100%; font:15px/1.5 ui-monospace,Consolas,monospace; padding:.7
 .seq mark { background:var(--mark); color:inherit }
 .seq .low { color:var(--look) }
 
+#trees { display:grid; gap:1rem; margin-top:2.5rem; scroll-margin-top:1rem }
+#trees:empty { display:none }
+#trees h2 { font-size:1.5rem; font-weight:500 }
+.tree { display:grid; gap:.7rem; background:var(--label); border-radius:3px; padding:1rem; min-width:0 }
+.branches { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) }
+.branches svg { width:100%; display:block; overflow:visible }
+.branches ol { list-style:none; margin:0; padding:0 }
+.branches button { display:flex; gap:.6rem; align-items:center; width:100%; height:40px; min-height:0; padding:0 .7rem; border:0; border-radius:3px; background:none; text-align:left }
+.branches button:hover, .branches [aria-pressed=true] { background:var(--wash) }
+.branches [aria-pressed=true] .who { font-weight:600 }
+.who { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.far { margin-left:auto; flex:none; color:var(--dim); font-variant-numeric:tabular-nums }
+.hush { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+.line { fill:none; stroke:var(--ink); stroke-width:2; stroke-linecap:square }
+.leader { fill:none; stroke:var(--edge); stroke-width:1; stroke-dasharray:2 4 }
+.tip { fill:var(--ink) }
+.tip.on { fill:var(--plum) }
+.branches text { fill:var(--dim); font:14px var(--face) }
+
 #hint { position:fixed; inset:0; z-index:2; display:grid; place-items:center; background:color-mix(in srgb,var(--plum-2) 92%,transparent); color:var(--on-plum); font-size:2rem; pointer-events:none }
 dialog { border:0; border-radius:3px; padding:1.5rem; max-width:min(46rem,92vw); color:var(--ink); background:var(--label) }
 dialog::backdrop { background:rgba(26,20,40,.7) }
@@ -86,5 +105,6 @@ dialog form { margin-top:1rem }
   .pull { grid-template-columns:minmax(0,1fr) auto }
   .pull canvas { grid-column:1/-1; grid-row:2 }
   .sheet { grid-template-columns:minmax(0,1fr) }
+  .branches { grid-template-columns:minmax(0,2fr) minmax(0,3fr) }
 }
 @media print { header, #update, .bar button, .search { display:none !important } body { background:none } }

@@ -52,6 +52,8 @@ globalThis.Example = (() => {
     const copy = moth.slice(0, 160) + 'TAA' + moth.slice(163, 330) + moth.slice(331, 451) + 'TAG' + moth.slice(454); // two stop codons and a lost base
     const person = Reference.human.COI.slice(...Reference.barcode);
     const noise = [1, 2, 3, 4].map(() => Int16Array.from({ length: 6000 }, () => random() * 60));
+    // The same species as beetle, with another letter in the third place of some codons, so the protein stays the same.
+    const cousin = () => [...beetle].map((b, i) => (i % 3 === 0 && random() < 0.06 ? { C: 'T', T: 'C' }[b] || b : b)).join('');
     return [
       ['1_LCO1490', traces(beetle + end), 'A1'],
       ['1_HCO2198', traces(Sanger.revcomp(LCO + beetle)), 'A2'],
@@ -59,6 +61,8 @@ globalThis.Example = (() => {
       ['3_LCO1490', traces(fly + end, mite + end), 'C1'],
       ['4_LCO1490', traces(person + end), 'D1'],
       ['5_LCO1490', noise, 'E1'],
+      ['6_LCO1490', traces(cousin() + end), 'F1'],
+      ['7_LCO1490', traces(moth + end), 'G1'], // the working gene of number 2
     ].map(([name, y, well]) => ({ name: `${word}-${name}.ab1`, bytes: ab1(y, well) }));
   }
   return { random, animal, traces, ab1, run, LCO, HCO };

@@ -131,9 +131,11 @@ function render() { // called at the start and after a change of language
     $('drawer').replaceChildren(...specimens.map(row));
   }
   draw();
+  compare();
 }
 function draw() {
   if (!specimens.length) return barcode($('hero'), hero, 0, hero.length);
+  drawTrees();
   [...$('drawer').children].forEach((li, i) => {
     const s = specimens[i];
     if (s.result) barcode(li.querySelector('.pull canvas'), s.result.seq, ...place(s));
@@ -211,10 +213,122 @@ function sheet(s) {
   return el('div', { className: 'sheet' }, ...parts);
 }
 
+// ---------- trees: how much the samples differ, per gene ----------
+
+const known = new WeakMap(); // result of a sample > result of another sample > their difference
+let trees = [], round = 0; // {gene, list, all, stay, out, tree, chosen}; the round stops a calculation that is out of date
+async function compare() {
+  const own = ++round, genes = new Map();
+  for (const s of usable()) if (s.result.gene) genes.set(s.result.gene, [...(genes.get(s.result.gene) || []), s]);
+  const groups = [...genes].filter(([, list]) => list.length > 1), total = groups.reduce((n, [, list]) => n + list.length * (list.length - 1) / 2, 0), made = [];
+  $('toTree').hidden = !groups.length;
+  let done = 0, pause = Date.now() + 60;
+  for (const [gene, list] of groups) {
+    const all = list.map(() => Array(list.length).fill(0)), parts = list.map((s) => Calc.compared(s.result));
+    for (let i = 0; i < list.length; i++) for (let j = 0; j < i; j++) {
+      const [a, b] = [list[i].result, list[j].result], seen = known.get(a)?.get(b) ?? known.get(b)?.get(a);
+      if (seen === undefined) {
+        if (!known.has(a)) known.set(a, new Map());
+        known.get(a).set(b, Tree.difference(parts[i], parts[j]) ?? -1); // -1: too little in common
+      }
+      const d = seen ?? known.get(a).get(b);
+      all[i][j] = all[j][i] = d < 0 ? null : d;
+      done++;
+      if (Date.now() > pause) {
+        $('trees').replaceChildren(el('p', { className: 'dim' }, t('comparing', { i: num(done), n: num(total) })));
+        await new Promise((r) => setTimeout(r)); // keeps the page usable
+        if (own !== round) return;
+        pause = Date.now() + 60;
+      }
+    }
+    const [stay, out] = Tree.complete(all);
+    const tree = stay.length > 1 ? Tree.build(stay.map((i) => stay.map((j) => all[i][j]))) : null;
+    const before = trees.find((x) => x.gene === gene), kept = stay.findIndex((i) => list[i] === before?.list[before.stay[before.chosen]]);
+    made.push({ gene, list, all, stay, out, tree, chosen: Math.max(0, kept) });
+  }
+  trees = made;
+  showTrees();
+}
+const leaves = (x) => (x.kids ? x.kids.flatMap(leaves) : [x.leaf]);
+function showTrees() {
+  const strange = usable().filter((s) => !s.result.gene).map(title);
+  $('trees').replaceChildren(...(trees.length ? [el('h2', {}, t('treesTitle')), el('p', { className: 'dim' }, t('treesText')), ...trees.map(treeBox),
+    ...(strange.length ? [el('p', { className: 'dim' }, t('treeStrange', { names: strange.join(', ') }))] : [])] : []));
+  drawTrees();
+}
+function treeBox(x) {
+  const name = (i) => title(x.list[x.stay[i]]), out = x.out.map((i) => title(x.list[i]));
+  const box = el('section', { className: 'tree' }, el('h3', {}, `${t('gene_' + x.gene)}, ${t('samples', { n: num(x.stay.length) })}`));
+  if (x.tree) {
+    const pct = (i) => t('percent', { n: num(x.all[x.stay[i]][x.stay[x.chosen]] * 100, 1) });
+    const rows = leaves(x.tree).map((i) => {
+      const s = x.list[x.stay[i]], look = verdict(s) === 'look';
+      const b = el('button', { type: 'button', title: name(i), onclick: () => {
+        x.chosen = i;
+        const next = treeBox(x);
+        box.replaceWith(next);
+        drawTrees();
+        next.querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+      } }, el('span', { className: 'who' }, name(i)), ...(look ? [el('span', { className: 'mark look' }, el('span', { className: 'hush' }, t('look')))] : []), el('span', { className: 'far' }, i === x.chosen ? t('chosen') : pct(i)));
+      b.setAttribute('aria-pressed', i === x.chosen);
+      return el('li', {}, b);
+    });
+    const pic = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    pic.setAttribute('role', 'img');
+    pic.setAttribute('aria-label', t('treeLabel', { n: num(x.stay.length) }));
+    box.append(el('p', {}, t('treeAgainst', { name: name(x.chosen) })), el('div', { className: 'branches' }, pic, el('ol', {}, ...rows)),
+      el('div', { className: 'row' }, el('button', { type: 'button', onclick: () => saveTable(x) }, t('treeTable')), el('button', { type: 'button', onclick: () => download(`${x.gene}.nwk`, Tree.newick(x.tree, x.stay.map((i) => Calc.label(title(x.list[i])))), 'text/plain') }, t('treeFile'))));
+  }
+  if (out.length) box.append(el('p', { className: 'dim' }, t('treeOut', { names: out.join(', '), min: Tree.SHARED })));
+  return box;
+}
+function saveTable(x) {
+  const order = [...(x.tree ? leaves(x.tree).map((i) => x.stay[i]) : []), ...x.out], names = order.map((i) => title(x.list[i]));
+  download(`${x.gene}.csv`, Kit.toCsv([[t('treeCorner'), ...names], ...order.map((i, k) => [names[k], ...order.map((j) => (x.all[i][j] === null ? '' : Math.round(x.all[i][j] * 1e4) / 100))])], lang));
+}
+function drawTrees() {
+  const boxes = [...document.querySelectorAll('#trees .tree')];
+  trees.forEach((x, k) => {
+    const pic = boxes[k]?.querySelector('svg');
+    if (!pic) return;
+    const rows = [...boxes[k].querySelectorAll('li')], h = rows[0].offsetHeight, w = pic.clientWidth, order = leaves(x.tree), high = h * rows.length, foot = 34;
+    const deep = (n) => n.length + Math.max(0, ...(n.kids || []).map(deep)), most = Math.max(deep(x.tree), 0.01), px = (d) => 6 + (d / most) * (w - 26); // at least 1% wide, so that almost equal samples also look that way
+    const add = (tag, attrs, text = '') => { const e = document.createElementNS(pic.namespaceURI, tag); for (const a in attrs) e.setAttribute(a, attrs[a]); e.textContent = text; pic.append(e); };
+    pic.replaceChildren();
+    pic.setAttribute('height', high + foot);
+    let lines = '', leaders = '';
+    const tips = [];
+    const walk = (n, from) => { // gives the height at which the branch arrives
+      const at = from + n.length;
+      let y;
+      if (n.kids) {
+        const ys = n.kids.map((c) => walk(c, at));
+        y = (ys[0] + ys.at(-1)) / 2;
+        lines += `M${px(at)} ${ys[0]}V${ys.at(-1)}`;
+      } else {
+        y = (order.indexOf(n.leaf) + 0.5) * h;
+        leaders += `M${px(at) + 8} ${y}H${w}`;
+        tips.push({ cx: px(at), cy: y, r: n.leaf === x.chosen ? 6 : 3.5, class: n.leaf === x.chosen ? 'tip on' : 'tip' });
+      }
+      lines += `M${px(from)} ${y}H${px(at)}`;
+      return y;
+    };
+    walk(x.tree, 0);
+    add('path', { d: leaders, class: 'leader' });
+    add('path', { d: lines, class: 'line' });
+    tips.forEach((tip) => add('circle', tip));
+    // A scale of 1, 2 or 5 times a power of ten.
+    const room = most * 0.6, ten = 10 ** Math.floor(Math.log10(room)), step = [5, 2, 1].map((f) => f * ten).find((s) => s <= room), a = px(0), b = px(step);
+    add('path', { d: `M${a} ${high + 6}v6H${b}v-6`, class: 'line' });
+    add('text', { x: a, y: high + 28 }, t('treeScale', { n: num(step * 100, 2) }));
+  });
+}
+$('toTree').onclick = () => $('trees').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+
 // ---------- buttons ----------
 
 const hero = Example.animal(); // the barcode of an animal that does not exist
-$('example').onclick = () => { say('busy', { i: 1, n: 6 }); setTimeout(() => add(Example.run(lang === 'nl' ? 'voorbeeld' : 'example').map((f) => ({ name: f.name, read: async () => [Calc.readAb1(f.name, f.bytes)] })))); };
+$('example').onclick = () => { say('busy', { i: 1, n: 8 }); setTimeout(() => add(Example.run(lang === 'nl' ? 'voorbeeld' : 'example').map((f) => ({ name: f.name, read: async () => [Calc.readAb1(f.name, f.bytes)] })))); };
 $('pasteUse').onclick = () => paste($('pasteBox').value);
 $('allFasta').onclick = () => download(t('fastaFile'), usable().map((s) => Calc.fasta(title(s), s.result.seq)).join(''), 'text/plain');
 $('csv').onclick = () => download(t('csvFile'), Kit.toCsv([TEXT[lang].csvHead, ...specimens.map((s) => (s.result

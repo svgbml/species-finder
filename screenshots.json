@@ -3,6 +3,7 @@
   "page": "dist/Species-Finder.html",
   "dark": true,
   "shots": [
-    { "name": "overview", "alt": "Het verzonnen voorbeeld, met het eerste monster open", "steps": [{ "click": "#example" }, { "click": ".pull" }, { "run": "document.activeElement.blur(); window.scrollTo(0, 0)" }] }
+    { "name": "overview", "alt": "Het verzonnen voorbeeld, met het eerste monster open", "steps": [{ "click": "#example" }, { "click": ".pull" }, { "run": "document.activeElement.blur(); window.scrollTo(0, 0)" }] },
+    { "name": "tree", "alt": "De boom van de verzonnen monsters, met het verschil in procenten", "steps": [{ "click": "#example" }, { "wait": "#trees .tree" }, { "run": "document.querySelector('#trees').scrollIntoView()" }] }
   ]
 }
