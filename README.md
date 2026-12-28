@@ -6,6 +6,8 @@ Maakt Sanger-reads klaar voor een soortbepaling met BOLD of BLAST. Het knipt de 
 
 <!-- screenshots:start -->
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png"><img src="docs/screenshots/overview.png" alt="Het verzonnen voorbeeld, met het eerste monster open" width="1200"></picture>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/tree-dark.png"><img src="docs/screenshots/tree.png" alt="De boom van de verzonnen monsters, met het verschil in procenten" width="1200"></picture>
 <!-- screenshots:end -->
 
 ## Gebruiken
