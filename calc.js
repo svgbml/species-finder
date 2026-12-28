@@ -252,6 +252,8 @@ globalThis.Calc = (() => {
     else if (n < LIMITS.advised) say('look', 'shortish', { n, min: LIMITS.advised });
     else if (gene?.gene === 'COI' && n < LIMITS.full) say('look', 'partial', { n, min: LIMITS.full });
     else say('ok', 'length', { n });
+    // Place in the reference gene, if no base is missing or extra: then samples can be compared without an alignment.
+    const place = gene?.covers && !gene.shifts.length && gene.covers[1] - gene.covers[0] === n ? gene.covers[0] : null;
     let covered = null, offset = 0; // offset: where the sequence starts in the COI barcode
     if (gene?.gene === 'COI' && gene.covers) {
       const [a, b] = Reference.barcode;
@@ -283,7 +285,7 @@ globalThis.Calc = (() => {
       } else say('look', 'unknown');
     }
     const verdict = notes.some((x) => x.level === 'stop') ? 'stop' : notes.some((x) => x.level === 'look') ? 'look' : 'ok';
-    return { seq, qual: work.qual, gene: gene?.gene || null, sureGene: Boolean(gene && !gene.fromPrimer), reverse, covered, offset, marks: [...(gene?.stops || []), ...(gene?.shifts || [])], notes, verdict, joined, lead, spans, trimmed,
+    return { seq, qual: work.qual, gene: gene?.gene || null, sureGene: Boolean(gene && !gene.fromPrimer), reverse, covered, offset, place, marks: [...(gene?.stops || []), ...(gene?.shifts || [])], notes, verdict, joined, lead, spans, trimmed,
       primers: [ends.start, ends.end].filter(Boolean).map((p) => p.name), removed: before - (ends.to - ends.from), ends, low, unread };
   }
 
@@ -292,5 +294,8 @@ globalThis.Calc = (() => {
   const fasta = (name, seq) => `>${label(name)}\n${seq.replace(/.{60}(?=.)/g, '$&\n')}\n`;
   const blastLink = (name, seq) => `https://blast.ncbi.nlm.nih.gov/Blast.cgi?PROGRAM=blastn&PAGE_TYPE=BlastSearch&DATABASE=core_nt&QUERY=${encodeURIComponent(`>${label(name)}\n${seq}`)}`;
 
-  return { LIMITS, readAb1, readText, trim, primers, translate, protein, identify, human, pairNames, join, prepare, label, fasta, blastLink };
+  /** What is needed to compare a sample with others: uncertain bases become N, so that reading errors do not count as a difference. */
+  const compared = (r) => ({ seq: [...r.seq].map((b, i) => (r.qual && r.qual[i] < LIMITS.unsure ? 'N' : b)).join(''), start: r.place });
+
+  return { LIMITS, readAb1, readText, trim, primers, translate, protein, identify, human, pairNames, join, prepare, compared, label, fasta, blastLink };
 })();

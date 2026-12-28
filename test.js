@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const TOOL = require('./tool.js');
-for (const f of ['kit-text', 'kit', 'basecall', 'references', 'calc', 'example', 'text']) require(`./${f}.js`);
+for (const f of ['kit-text', 'kit', 'basecall', 'references', 'calc', 'tree', 'example', 'text']) require(`./${f}.js`);
 const read = (f) => fs.readFileSync(`${__dirname}/${f}`, 'utf8');
 
 // ---------- the species finder ----------
@@ -104,6 +104,63 @@ test('output: one word as FASTA name and a link that holds the sequence', () => 
   assert.equal(Calc.fasta('my sample>1.ab1', 'ACGT'), '>my_sample_1\nACGT\n');
   const link = new URL(Calc.blastLink('a b.ab1', 'ACGT'));
   assert.equal(link.searchParams.get('QUERY'), '>a_b\nACGT');
+});
+
+test('differences: the shared part counts, uncertain bases do not, and alignment gives the same as the place in the gene', () => {
+  const s = Example.animal(), change = (x, i) => x.slice(0, i) + (x[i] === 'A' ? 'C' : 'A') + x.slice(i + 1);
+  const other = [100, 200, 300, 400].reduce(change, s);
+  assert.equal(Tree.difference({ seq: s, start: 47 }, { seq: s.slice(50), start: 97 }), 0);
+  assert.equal(Tree.difference({ seq: s, start: 0 }, { seq: other, start: 0 }), 4 / 658);
+  assert.equal(Tree.difference({ seq: s }, { seq: other.slice(50, 600) }), 4 / 550);
+  assert.equal(Tree.difference({ seq: s }, { seq: s.slice(0, 300) + s.slice(309) }), 0); // a gap does not count
+  assert.equal(Tree.difference({ seq: s, start: 0 }, { seq: 'N'.repeat(150) + other.slice(150), start: 0 }), 3 / 508);
+  assert.equal(Tree.difference({ seq: s.slice(0, 300), start: 0 }, { seq: s.slice(250), start: 250 }), null);
+  // A base is missing close to the end, which the reading frame does not show.
+  const short = Calc.prepare([plain(s.slice(0, 630) + s.slice(631))]);
+  assert.ok(Tree.difference(Calc.compared(short), Calc.compared(Calc.prepare([plain(s)]))) < 0.02);
+  assert.equal(Calc.prepare([plain(s)]).place, Reference.barcode[0]);
+  assert.equal(Calc.prepare([plain(s.slice(0, 300) + s.slice(301))]).place, null);
+});
+
+test('neighbour joining gives back a tree from its own distances, also with the root in the middle', () => {
+  const paths = (tree, n) => { // distance over the branches between every two samples
+    const d = Array.from({ length: n }, () => Array(n).fill(0));
+    const walk = (x) => {
+      if (!x.kids) return [[x.leaf, x.length]];
+      const parts = x.kids.map(walk);
+      parts.forEach((p, i) => parts.slice(i + 1).forEach((q) => p.forEach(([a, da]) => q.forEach(([b, db]) => { d[a][b] = d[b][a] = da + db; }))));
+      return parts.flat().map(([a, da]) => [a, da + x.length]);
+    };
+    walk(tree);
+    return d;
+  };
+  for (let n = 2; n < 14; n++) { // random trees
+    let parts = Array.from({ length: n }, (_, leaf) => ({ leaf, length: 0.01 + Example.random() }));
+    while (parts.length > 1) {
+      const kids = [0, 1].map(() => parts.splice(Math.floor(Example.random() * parts.length), 1)[0]);
+      parts.push({ kids, length: 0.01 + Example.random() });
+    }
+    const d = paths(parts[0], n), tree = Tree.build(d), found = paths(tree, n);
+    d.forEach((row, i) => row.forEach((x, j) => assert.ok(Math.abs(x - found[i][j]) < 1e-9)));
+    const deep = (x) => x.length + (x.kids ? Math.max(...x.kids.map(deep)) : 0);
+    assert.ok(Math.abs(deep(tree.kids[0]) - deep(tree.kids[1])) < 1e-9);
+  }
+  assert.equal(Tree.newick(Tree.build([[0, 0.2], [0.2, 0]]), ['a b', 'c:(d)']), '(c_d_:0.100000,a_b:0.100000);\n');
+  assert.doesNotThrow(() => Tree.build(Array.from({ length: 5 }, () => Array(5).fill(0)))); // all the same
+});
+
+test('samples without a number for every pair are left out', () => {
+  assert.deepEqual(Tree.complete([[0, 1, null, 1], [1, 0, null, 1], [null, null, 0, 1], [1, 1, 1, 0]]), [[0, 1, 3], [2]]);
+  assert.deepEqual(Tree.complete([[0, null], [null, 0]]), [[0], [1]]);
+});
+
+test('the example: the same species, a pseudogene and its working gene are close, the others are not', () => {
+  const part = ([...i]) => { const r = Calc.prepare(i.map((k) => Calc.readAb1(files[k].name, files[k].bytes))); return Calc.compared(r); };
+  const [beetle, copy, fly, cousin, moth] = [[0, 1], [2], [3], [6], [7]].map(part);
+  const near = Tree.difference(beetle, cousin);
+  assert.ok(near > 0.003 && near < 0.03, near);
+  assert.ok(Tree.difference(copy, moth) < 0.02);
+  assert.ok(Tree.difference(beetle, moth) > 0.1 && Tree.difference(beetle, fly) > 0.1);
 });
 
 test('every note and every error has a text', () => {
